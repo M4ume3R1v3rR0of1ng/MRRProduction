@@ -993,6 +993,12 @@ export default function App() {
             style={{
               flex: 1,
               padding: isMobile ? 16 : 20,
+              // Room for the A.N.V.I.L. button, which floats 56px tall and 20px up
+              // from the bottom-right corner of every page (ChatWidget). Without it
+              // whatever sits last on a page could never scroll out from under the
+              // button. Team Chat is last on the dashboard, so its Send button was
+              // covered and hard to tap. 56 + 20 + 12 of breathing room = 88.
+              paddingBottom: isMobile ? 16 + 88 : 20 + 88,
               overflowY: "auto", // Confines scroll mechanics strictly to the open sub-view card
               background: C.bg,
             }}

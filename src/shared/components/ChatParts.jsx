@@ -142,7 +142,17 @@ export function ChatComposer({
         onKeyDown={onKeyDown}
         placeholder={placeholder}
         disabled={inputDisabled}
-        style={{ flex: 1, width: "auto", padding: "9px 11px", fontSize: "var(--text-base)" }}
+        // minWidth 0: a text input's natural width is about 20 characters, and a
+        // flex item will not shrink below its natural width without this. On a
+        // phone, where fields are 16px (tokens.css), that pushed Send past the
+        // right edge of the chat card.
+        style={{
+          flex: 1,
+          width: "auto",
+          minWidth: 0,
+          padding: "9px 11px",
+          fontSize: "var(--text-base)",
+        }}
       />
       <Btn
         onClick={onSend}
