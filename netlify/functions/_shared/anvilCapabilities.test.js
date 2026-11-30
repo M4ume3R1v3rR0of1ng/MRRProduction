@@ -43,6 +43,7 @@ describe("capability registry", () => {
     // the base price, A.N.V.I.L. knowing about it is the Pro part.
     expect(pro.sort()).toEqual(
       [
+        "material_usage",
         "reorder_approval",
         "reorder_ask",
         "reorder_email",

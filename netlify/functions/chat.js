@@ -38,6 +38,7 @@ import {
   verifyAction,
 } from "./_shared/anvilActions.js";
 import { buildBriefing, loadBriefingData } from "./_shared/anvilBriefing.js";
+import { buildMaterialUsage, resolveWindow } from "./_shared/materialUsage.js";
 import { toolTier } from "./_shared/anvilCapabilities.js";
 import { hasAnvilPro, PRO_REQUIRED_MESSAGE } from "./_shared/anvilPro.js";
 // The same history and spend math the Fleet → Shops tab shows, so A.N.V.I.L. and
@@ -187,6 +188,29 @@ const READ_TOOLS = [
     },
   },
   {
+    name: "get_material_usage",
+    description:
+      "How much of each inventory item went out to jobs over a date range: pulled, returned, net used, how many jobs, what is on hand now, and how many days that lasts at this rate. Default is the last 30 days. Use for 'what did we use last month', '30-day usage report', 'how much OSB do we go through', or sizing an order. The totals are already computed; report them, do not re-add job lines yourself.",
+    input_schema: {
+      type: "object",
+      properties: {
+        days: {
+          type: "number",
+          description: "Look back this many days, today included. Default 30, maximum 365.",
+        },
+        from: {
+          type: "string",
+          description: "Start date YYYY-MM-DD, inclusive. Use with `to` for a calendar month.",
+        },
+        to: { type: "string", description: "End date YYYY-MM-DD, inclusive. Default today." },
+        item_name: {
+          type: "string",
+          description: "Only items whose name contains this text.",
+        },
+      },
+    },
+  },
+  {
     name: "get_training_status",
     description:
       "Look up training compliance: who has assignments outstanding, which are overdue, and what is due soon. Use for questions about training, certifications, or who still has to watch something.",
@@ -271,6 +295,7 @@ Answer questions about jobs, inventory, fleet vehicles, maintenance, the schedul
 When asked what maintenance to do, what is due, or what needs attention, call recommend_maintenance. It returns an already-ranked list: present it in that order, lead with the overdue items, and cite the reason it gives. Do not re-sort it or compute your own mileage math.
 When asked how the day or week looks, or what they should be looking at, call get_my_briefing — it is already filtered to what this person is allowed to see.
 Job costing covers MATERIAL cost only. Labour, overhead, subcontractors and disposal are not tracked anywhere in this system, so never call a margin from get_job_costing "profit" without saying what it leaves out.
+For how much material was used over a period, or what to order, call get_material_usage. Never total job lines or stock counts yourself, and never tell the user to work it out by hand.
 You can also CHANGE things: file and schedule maintenance requests, correct stock, log mileage, and record a service that has been performed. Those tools do not act when you call them — they return a preview, and the app shows the user a Confirm button. So: call the tool once, relay its summary in one short sentence, and stop. Never say something has been filed, corrected, scheduled or logged on the strength of a preview; the user has not pressed Confirm yet, and you will not be told when they do.
 If a write tool reports an ambiguous match, ask the user which one they meant rather than guessing.
 When the user names an outside shop while scheduling ("book it at McMahon's"), use schedule_maintenance_at_shop, not schedule_maintenance_request. Steadwerk never contacts a shop: booking only records where the vehicle is going, so never say the shop has been told or the slot is held.
@@ -941,6 +966,47 @@ async function executeTool(admin, perms, caller, actorName, name, input) {
         // "I can't see contract values" rather than reporting a margin of
         // null as if the office had forgotten to enter one.
         ...(showRevenue ? {} : { revenue_withheld: true }),
+      };
+    }
+    case "get_material_usage": {
+      // Quantities need inv_view, the same as the stock levels they sit beside.
+      // Cost is a price, so it is added only for someone allowed to see prices.
+      if (!perms.inv_view)
+        return { error: "This user does not have permission to view inventory." };
+      const [{ data: jobData, error: jobError }, { data: invData, error: invError }] =
+        await Promise.all([
+          // "*" rather than a column list: pull dates fall back through job date
+          // columns that older rows may or may not carry, and naming one that does
+          // not exist would fail the whole query.
+          admin.from("jobs").select("*").eq("company_id", companyId).limit(3000),
+          admin
+            .from("inventory")
+            .select("id, name, unit, batches")
+            .eq("company_id", companyId)
+            .limit(1000),
+        ]);
+      if (jobError) return { error: jobError.message };
+      if (invError) return { error: invError.message };
+
+      const today = new Date().toISOString().slice(0, 10);
+      const { from, to } = resolveWindow(input, today);
+      const report = buildMaterialUsage({
+        jobs: jobData || [],
+        inventory: invData || [],
+        from,
+        to,
+        itemName: input.item_name,
+        showCost: !!perms.inv_pricing_view,
+      });
+      return {
+        ...report,
+        items: report.items.slice(0, 60),
+        ...(report.items.length > 60 ? { truncated_to: 60 } : {}),
+        ...(report.totals.lines_with_estimated_dates
+          ? {
+              note: "Some lines predate per-pull dates and were dated from the job instead; mention that those figures are approximate.",
+            }
+          : {}),
       };
     }
     case "get_training_status": {

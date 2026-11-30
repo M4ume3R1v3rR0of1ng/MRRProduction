@@ -12,21 +12,22 @@ Moving an existing capability to Pro takes it away from companies that have it n
 
 ## Ask A.N.V.I.L. (answers questions, changes nothing)
 
-| Capability                 | What it does                                                    | Plan now      |
-| -------------------------- | --------------------------------------------------------------- | ------------- |
-| Search jobs                | Find jobs by PO, name, address, status                          | Free          |
-| Check inventory            | Stock on hand, what is low or out                               | Free          |
-| Fleet status               | Vehicle state, mileage, oil and detail status                   | Free          |
-| Maintenance requests       | Look up open and past tickets                                   | Free          |
-| Maintenance insights       | Repeat-repair patterns, each vehicle's learned service cadence  | Free          |
-| Maintenance to-do list     | Ranked, evidence-backed list of what the fleet needs            | Free          |
-| Schedule and clash check   | Calendar, and any trailer double-booked                         | Free          |
-| Job costing                | Material cost and margin (only for people allowed to see money) | Free          |
-| Training status            | Who has outstanding or overdue training                         | Free          |
-| On-demand briefing         | The morning briefing, whenever asked                            | Free          |
-| Photo in chat              | Send a photo with a question                                    | Free          |
-| Ask about pending reorders | "What are we about to order?"                                   | **Pro** (new) |
-| Ask about your shops       | Shop contacts, work done per vehicle, spend, upcoming bookings  | **Pro** (new) |
+| Capability                 | What it does                                                                 | Plan now      |
+| -------------------------- | ---------------------------------------------------------------------------- | ------------- |
+| Search jobs                | Find jobs by PO, name, address, status                                       | Free          |
+| Check inventory            | Stock on hand, what is low or out                                            | Free          |
+| Fleet status               | Vehicle state, mileage, oil and detail status                                | Free          |
+| Maintenance requests       | Look up open and past tickets                                                | Free          |
+| Maintenance insights       | Repeat-repair patterns, each vehicle's learned service cadence               | Free          |
+| Maintenance to-do list     | Ranked, evidence-backed list of what the fleet needs                         | Free          |
+| Schedule and clash check   | Calendar, and any trailer double-booked                                      | Free          |
+| Job costing                | Material cost and margin (only for people allowed to see money)              | Free          |
+| Training status            | Who has outstanding or overdue training                                      | Free          |
+| On-demand briefing         | The morning briefing, whenever asked                                         | Free          |
+| Photo in chat              | Send a photo with a question                                                 | Free          |
+| Ask about pending reorders | "What are we about to order?"                                                | **Pro** (new) |
+| Ask about your shops       | Shop contacts, work done per vehicle, spend, upcoming bookings               | **Pro** (new) |
+| Material usage report      | Per-item pulled, returned, net used, on hand, days left (30 days by default) | **Pro** (new) |
 
 ## Do it for me (each one waits for a Confirm button)
 

@@ -251,6 +251,16 @@ export const CAPABILITIES = [
     tier: "pro",
   },
 
+  {
+    id: "material_usage",
+    label: "Material usage report",
+    description:
+      '"What did we use in the last 30 days?" answered per item: pulled, returned, net used, on hand, and how long it lasts.',
+    kind: "ask",
+    tool: "get_material_usage",
+    tier: "pro",
+  },
+
   // ── New with Anvil Pro: shops in chat ────────────────────────────────────
   // The Shops list itself (Fleet → Shops, supabase/67) is in the base price.
   // What Pro adds is A.N.V.I.L. knowing about it.
