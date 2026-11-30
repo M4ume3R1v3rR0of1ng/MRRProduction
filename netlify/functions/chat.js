@@ -38,6 +38,7 @@ import {
   verifyAction,
 } from "./_shared/anvilActions.js";
 import { buildBriefing, loadBriefingData } from "./_shared/anvilBriefing.js";
+import { companyTimeZone, companyToday } from "./_shared/companyToday.js";
 import { buildMaterialUsage, resolveWindow } from "./_shared/materialUsage.js";
 import { toolTier } from "./_shared/anvilCapabilities.js";
 import { hasAnvilPro, PRO_REQUIRED_MESSAGE } from "./_shared/anvilPro.js";
@@ -309,8 +310,10 @@ Keep answers short and directly useful — this is an internal ops tool, not a c
  * The half of the prompt that changes per request, kept deliberately small so
  * the cached prefix above carries the weight.
  */
-function callerSystemBlock({ companyName, actorName, role, contextLine }) {
+function callerSystemBlock({ companyName, actorName, role, contextLine, today }) {
   return [
+    today &&
+      `Today is ${today.label} (${today.iso}). Earlier messages in this conversation may be from previous days: never take today's date from them, and never describe something as unchanged since an earlier message — call the tools again for current data.`,
     `You are talking to ${actorName} (role: ${role}), in ${companyName}'s account.`,
     `All data you can see belongs to ${companyName}.`,
     contextLine,
@@ -825,7 +828,7 @@ async function executeTool(admin, perms, caller, actorName, name, input) {
       }
       const from = /^\d{4}-\d{2}-\d{2}$/.test(String(input.from || ""))
         ? input.from
-        : new Date().toISOString().slice(0, 10);
+        : caller.today || new Date().toISOString().slice(0, 10);
       const days = Number.isFinite(input.days) && input.days > 0 ? Math.min(input.days, 31) : 7;
 
       const [
@@ -988,7 +991,7 @@ async function executeTool(admin, perms, caller, actorName, name, input) {
       if (jobError) return { error: jobError.message };
       if (invError) return { error: invError.message };
 
-      const today = new Date().toISOString().slice(0, 10);
+      const today = caller.today || new Date().toISOString().slice(0, 10);
       const { from, to } = resolveWindow(input, today);
       const report = buildMaterialUsage({
         jobs: jobData || [],
@@ -1028,7 +1031,7 @@ async function executeTool(admin, perms, caller, actorName, name, input) {
       for (const e of [assignError, mediaError]) if (e) return { error: e.message };
       if (rosterError) return { error: rosterError };
 
-      const today = new Date().toISOString().slice(0, 10);
+      const today = caller.today || new Date().toISOString().slice(0, 10);
       const titleOf = (id) => (mediaData || []).find((m) => m.id === id)?.title || "Untitled";
       const personOf = (id) => roster.find((u) => String(u.userId) === String(id));
       const nameOf = (id) => personOf(id)?.name || "Unknown";
@@ -1079,9 +1082,10 @@ async function executeTool(admin, perms, caller, actorName, name, input) {
         member: { userId: caller.userId, name: actorName },
         perms,
         ...data,
+        ...(caller.today ? { today: caller.today } : {}),
       });
       return briefing
-        ? { sections: briefing.sections }
+        ? { date: caller.today, sections: briefing.sections }
         : { sections: [], note: "Nothing needs attention today." };
     }
     case "get_reorder_proposals": {
@@ -1477,6 +1481,18 @@ const rawHandler = async (event) => {
     const perms = await getEffectivePerms(admin, caller.userId, caller.companyId, caller.role);
     const actorName = profile?.full_name || profile?.name || caller.email || "a user";
 
+    // The model has no clock. Without being told the date it took one from an
+    // earlier message in the conversation and briefed a user on Nov 30 as though
+    // it were Nov 10. The same day drives every tool's "today", in the company's
+    // own time zone rather than UTC.
+    const { data: companyRow } = await admin
+      .from("companies")
+      .select("branding")
+      .eq("id", caller.companyId)
+      .maybeSingle();
+    const today = companyToday(companyTimeZone(companyRow?.branding));
+    caller.today = today.iso;
+
     // ── The confirm path ───────────────────────────────────────────────────
     //
     // Pressing Confirm does NOT go back to the model. It commits the exact
@@ -1601,6 +1617,7 @@ const rawHandler = async (event) => {
               actorName,
               role: caller.role,
               contextLine,
+              today,
             }),
           },
         ],
