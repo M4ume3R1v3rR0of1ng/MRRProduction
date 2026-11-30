@@ -62,6 +62,18 @@ function drawLogo(doc, activeLogo, x, y) {
  * a line states the cost it replaces, so nobody reading Job Paperwork has to guess
  * which of the two reports is current.
  */
+async function importPdfLibs() {
+  const [jspdf, plugin] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
+  // Tolerates either shape a bundler may hand back for each module: the ES build's
+  // named/default exports, or a CommonJS exports object wrapped as `default`.
+  const jsPDF = jspdf.jsPDF || jspdf.default?.jsPDF;
+  const autoTable =
+    typeof plugin.default === "function"
+      ? plugin.default
+      : plugin.autoTable || plugin.default?.autoTable || plugin.default?.default;
+  return { jsPDF, autoTable };
+}
+
 export async function buildJobReportPdf(
   job,
   users,
@@ -73,12 +85,12 @@ export async function buildJobReportPdf(
   const revised = opts?.revised || null;
   const m = buildJobReportModel(job, users, inv, company);
 
-  // Dynamically imported so jsPDF (~350KB) stays out of the main bundle and only
-  // loads for the companies that actually complete a job with AccuLynx upload on.
-  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
-    import("jspdf"),
-    import("jspdf-autotable"),
-  ]);
+  // The server passes the libraries in (netlify/functions/_shared/pdfLibs.js),
+  // because a dynamic import inside a packaged Netlify function resolved to the
+  // wrong build of them. In the browser they are dynamically imported, so jsPDF
+  // (~350KB) stays out of the main bundle and only loads for the companies that
+  // actually complete a job with AccuLynx upload on.
+  const { jsPDF, autoTable } = opts?.libs || (await importPdfLibs());
 
   const doc = new jsPDF({ unit: "pt", format: "letter" });
   const margin = 40;

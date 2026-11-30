@@ -17,6 +17,7 @@ import { loadAccuLynxConfig } from "./acculynxCompany.js";
 import { loadFleetManagers } from "./fleetRecipients.js";
 import { buildCorrectionEmail, buildPoMovedEmail, money } from "./acculynxCorrection.js";
 import { buildJobReportPdf } from "../../../src/features/jobs/jobReportPdf.js";
+import { loadServerPdfLibs } from "./pdfLibs.js";
 
 const MAIL_FROM = platformFromAddress("notifications");
 
@@ -34,7 +35,7 @@ async function fileRevisedReport(admin, { job, ctx, posted, correct, at }) {
       ctx.company?.branding?.logo || null,
       ctx.inv,
       ctx.company,
-      { revised: { from: posted, at } },
+      { revised: { from: posted, at }, libs: loadServerPdfLibs() },
     );
     const up = await uploadJobDocument(cfg.apiKey, {
       acculynxJobId: job.acculynx_job_id || null,

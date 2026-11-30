@@ -53,6 +53,7 @@ import { withSentry } from "./_shared/sentry.js";
 // the material cost onto the job twice.
 import { buildCostPayload, materialCountChanges } from "../../src/features/jobs/accuLynxPayload.js";
 import { buildJobReportPdf } from "../../src/features/jobs/jobReportPdf.js";
+import { loadServerPdfLibs } from "./_shared/pdfLibs.js";
 
 // How many jobs one run will attempt. A job costs up to four AccuLynx round trips
 // plus a PDF render, and a scheduled function does not get forever — a backlog is
@@ -121,6 +122,7 @@ async function syncOneJob({ apiKey, config, job, ctx }) {
         ctx.company?.branding?.logo || null,
         ctx.inv,
         ctx.company,
+        { libs: loadServerPdfLibs() },
       );
       const up = await uploadJobDocument(apiKey, {
         acculynxJobId,
