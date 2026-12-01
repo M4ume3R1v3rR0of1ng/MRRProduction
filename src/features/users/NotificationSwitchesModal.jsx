@@ -82,12 +82,7 @@ export default function NotificationSwitchesModal({ person, savedBy, onClose, on
                 align="flex-start"
                 style={{ cursor: "pointer", padding: "4px 0" }}
               >
-                <input
-                  type="checkbox"
-                  checked={!!form[n.key]}
-                  onChange={() => flip(n.key)}
-                  style={{ width: 18, height: 18, marginTop: 2, flexShrink: 0 }}
-                />
+                <input type="checkbox" checked={!!form[n.key]} onChange={() => flip(n.key)} />
                 <Stack gap={0}>
                   <Text weight="semibold" color={C.navy}>
                     {n.label}
