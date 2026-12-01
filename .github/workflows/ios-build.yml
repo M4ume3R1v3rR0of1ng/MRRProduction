@@ -52,10 +52,11 @@ on:
 
 # The one Xcode both jobs build with. Selected explicitly rather than taking
 # the image default, which GitHub moves as it adds point releases. Must be iOS
-# SDK 26 or later for App Store Connect to accept the upload. The list of what
-# macos-26 carries is in actions/runner-images, images/macos/macos-26-arm64-Readme.md.
+# SDK 27 or later for App Store Connect to accept uploads from April 2027
+# (ITMS-90725). The list of what the xcode-27 image carries is in
+# actions/runner-images, images/macos/xcode-27-arm64-Readme.md.
 env:
-  XCODE_APP: /Applications/Xcode_26.6.app
+  XCODE_APP: /Applications/Xcode_27.1.app
 
 jobs:
   build:
@@ -67,11 +68,15 @@ jobs:
     #
     # macos-26 since 2026-11-18: App Store Connect now rejects any build made
     # with an SDK older than iOS 26 ("SDK version issue ... must be built with
-    # the iOS 26 SDK or later"), and macos-15 ships Xcode 16.4 / iOS 18.5. Both
+    # the iOS 26 SDK or later"), and macos-15 ships Xcode 16.4 / iOS 18.5.
+    #
+    # xcode-27 since 2026-12-01: Apple warned (ITMS-90725) that from April 2027
+    # uploads must use the iOS 27 SDK. GitHub ships Xcode 27 only on its own
+    # image, labelled xcode-27 (macOS 27 base, arm64), not on macos-26. Both
     # jobs move together so this cheap compile check runs the same Xcode the
-    # release does. The Xcode itself is pinned by XCODE_APP below, not by the
+    # release does. The Xcode itself is pinned by XCODE_APP above, not by the
     # image's default.
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 30
 
     steps:
@@ -169,7 +174,7 @@ jobs:
     # one, and the cheap job is the one that should find the cheap mistake.
     needs: build
     # Same image and Xcode as the build job; see the note there.
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 45
 
     env:
