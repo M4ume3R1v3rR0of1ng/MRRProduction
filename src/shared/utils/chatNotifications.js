@@ -22,6 +22,7 @@ import { channelsFor } from "./automations";
 // deliverAutomation batches at send-email.js's 10-recipient cap, so a message that
 // names more than ten people just takes more than one call.
 import { deliverAutomation, sendPushNotice } from "./pushNotice";
+import { wantsNotification } from "./notificationCatalog";
 
 // How much of the message to quote. Chat messages are usually a line or two; a pasted
 // wall of text should not become a wall of email.
@@ -85,7 +86,10 @@ export async function notifyChatMention({
 
   // Nobody is emailed about their own action. The autocomplete already hides the author
   // from its list, but a name can be typed by hand or survive a copy-paste.
-  const recipients = resolveMentionedUsers(fresh, users, { excludeUserId: actorId });
+  const recipients = resolveMentionedUsers(fresh, users, { excludeUserId: actorId }).filter(
+    // Per-person switch, set by an admin in Settings → Users → Notifications.
+    (u) => wantsNotification(u.notify, "chat.mentioned"),
+  );
   if (recipients.length === 0) return { sent: false, reason: "no-recipients" };
 
   const to = recipients.map((u) => String(u.email).trim().toLowerCase());

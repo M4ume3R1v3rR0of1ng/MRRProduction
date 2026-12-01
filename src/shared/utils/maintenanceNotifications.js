@@ -19,6 +19,7 @@ import { sendEmail, escapeHtml } from "./email";
 import { getEffectivePerms, DEFAULT_ROLE_PERMS } from "../database/permissions";
 import { channelsFor, pushView } from "./automations";
 import { deliverAutomation, sendPushNotice } from "./pushNotice";
+import { wantsNotification } from "./notificationCatalog";
 
 // Urgency strings the two create modals can produce. FleetManagementView offers
 // normal/soon/urgent and MaintenanceRequestsView offers standard/priority/urgent, and
@@ -188,6 +189,8 @@ export async function notifyMaintFiled({
     ...new Set(
       recipients
         .filter((u) => !(excludeUserId && String(u?.id) === String(excludeUserId)))
+        // Per-person switch, set by an admin in Settings → Users → Notifications.
+        .filter((u) => wantsNotification(u?.notify, `maintenance.${event}`))
         .map((u) =>
           String(u?.email || "")
             .trim()
@@ -265,6 +268,8 @@ export async function notifyMaintStatus({
     }
     const person = users.find((u) => u && String(u.id) === id);
     if (!person?.email || person.active === false) continue;
+    // Per-person switch, set by an admin in Settings → Users → Notifications (supabase/70).
+    if (!wantsNotification(person.notify, `maintenance.${event}`)) continue;
     const email = String(person.email).trim().toLowerCase();
     if (email) byEmail.set(email, person);
   }

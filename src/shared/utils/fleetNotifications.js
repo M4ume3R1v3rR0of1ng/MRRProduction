@@ -18,6 +18,7 @@
 import { sendEmail, escapeHtml } from "./email";
 import { channelsFor } from "./automations";
 import { deliverAutomation, sendPushNotice } from "./pushNotice";
+import { wantsNotification } from "./notificationCatalog";
 
 // THE COLUMN IS camelCase. vehicles."assignedTo" is the real, quoted column name —
 // supabase/19_maintenance_vehicle_swap.sql:56 looks it up by that exact spelling and
@@ -154,6 +155,8 @@ export async function notifySpareLent({
 
   const driver = users.find((u) => u && String(u.id) === next);
   if (!driver?.email || driver.active === false) return { sent: false, reason: "no-driver-email" };
+  // Per-person switch, set by an admin in Settings → Users → Notifications (supabase/70).
+  if (!wantsNotification(driver.notify, "fleet.assigned")) return { sent: false, reason: "muted" };
 
   const mail = buildSpareLoanEmail(spare, { servicedVehicle, scheduledDate, lentByName });
 
@@ -213,6 +216,8 @@ export async function notifyVehicleAssigned({
 
   const driver = users.find((u) => u && String(u.id) === next);
   if (!driver?.email || driver.active === false) return { sent: false, reason: "no-driver-email" };
+  // Per-person switch, set by an admin in Settings → Users → Notifications (supabase/70).
+  if (!wantsNotification(driver.notify, "fleet.assigned")) return { sent: false, reason: "muted" };
 
   const mail = buildAssignmentEmail(vehicle, { assignedByName });
 

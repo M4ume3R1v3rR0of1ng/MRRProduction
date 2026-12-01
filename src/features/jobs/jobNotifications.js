@@ -11,6 +11,7 @@
 import { sendEmail, escapeHtml } from "@/shared/utils/email";
 import { defaultPrefs, channelsFor } from "@/shared/utils/automations";
 import { deliverAutomation, sendPushNotice } from "@/shared/utils/pushNotice";
+import { wantsNotification } from "@/shared/utils/notificationCatalog";
 
 // The status a job just ENTERED → how it's described to the supervisor. Keys match the
 // four transitions the enforcement trigger already gates (see supabase/12).
@@ -89,6 +90,8 @@ export async function notifyJobMove({
   const supId = job?.assignedto || job?.assignedTo;
   const sup = users.find((u) => u && u.id === supId);
   if (!sup?.email) return { sent: false, reason: "no-supervisor-email" };
+  // Per-person switch, set by an admin in Settings → Users → Notifications (supabase/70).
+  if (!wantsNotification(sup.notify, `jobs.${transition}`)) return { sent: false, reason: "muted" };
 
   const mail = buildJobMoveEmail(transition, job);
   if (!mail) return { sent: false, reason: "unknown-transition" };

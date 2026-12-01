@@ -69,6 +69,7 @@ import { sendEmail, escapeHtml as esc } from "@/shared/utils/email";
 import { notifyJobMove } from "./jobNotifications";
 import { channelsFor } from "@/shared/utils/automations";
 import { deliverAutomation } from "@/shared/utils/pushNotice";
+import { wantsNotification } from "@/shared/utils/notificationCatalog";
 import { supabase, getAccessToken, updateRowStrict } from "@/shared/utils/supabase";
 import { useNotify } from "@/shared/context/NotificationContext";
 import CrewCalendar from "./CrewCalendar";
@@ -611,7 +612,12 @@ export default function BuildJobs({
       // through notifyJobMove.
       const assignedUser = users.find((u) => u.id === apAssign);
       const approvedChannels = channelsFor(jobNotifications, "approved");
-      if (assignedUser?.email && (approvedChannels.email || approvedChannels.push)) {
+      if (
+        assignedUser?.email &&
+        // Per-person switch, set by an admin in Settings → Users → Notifications.
+        wantsNotification(assignedUser.notify, "jobs.approved") &&
+        (approvedChannels.email || approvedChannels.push)
+      ) {
         const trailerNames = jobTrailers
           .filter((jt) => jt.job_id === sel.id)
           .map((jt) => vehs.find((v) => v.id === jt.trailer_id)?.name)
