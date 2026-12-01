@@ -556,6 +556,11 @@ begin
     public._mig_has_column('jobs', 'acculynx_po_moved_from')
       and public._mig_has_function('acculynx_watch_job_changes'),
     'jobs.acculynx_po_moved_from + function acculynx_watch_job_changes');
+
+  -- 70 adds one table nothing earlier made.
+  perform public._mig_record('70_notification_prefs.sql',
+    public._mig_has_table('notification_prefs'),
+    'table notification_prefs');
 end $;
 
 -- The five that leave no distinguishable trace. Recorded so the ledger lists

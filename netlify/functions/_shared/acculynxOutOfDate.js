@@ -15,6 +15,8 @@ import { appOrigin, errorMessage, platformFromAddress } from "./tenant.js";
 import { uploadJobDocument } from "./acculynxWrites.js";
 import { loadAccuLynxConfig } from "./acculynxCompany.js";
 import { loadFleetManagers } from "./fleetRecipients.js";
+import { loadNotificationPrefs } from "./anvilPerms.js";
+import { keepWanting } from "../../../src/shared/utils/notificationCatalog.js";
 import { buildCorrectionEmail, buildPoMovedEmail, money } from "./acculynxCorrection.js";
 import { buildJobReportPdf } from "../../../src/features/jobs/jobReportPdf.js";
 import { loadServerPdfLibs } from "./pdfLibs.js";
@@ -56,11 +58,22 @@ async function fileRevisedReport(admin, { job, ctx, posted, correct, at }) {
 
 // Send one message to everyone in the company who can close jobs.
 async function mailJobClosers(admin, { companyId, companyName, replyTo, message }) {
-  const recipients = await loadFleetManagers(admin, companyId, { perm: "jobs_close" });
-  if (!recipients.length) {
+  const [closers, prefs] = await Promise.all([
+    loadFleetManagers(admin, companyId, { perm: "jobs_close" }),
+    loadNotificationPrefs(admin, companyId),
+  ]);
+  if (!closers.length) {
     return {
       emailed: 0,
       emailError: "Nobody in the company can close jobs, so no email was sent.",
+    };
+  }
+  // Minus anyone an admin switched this email off for (Settings → Users → Notifications).
+  const recipients = keepWanting(closers, "jobs.acculynx_correction", prefs, (p) => p.id);
+  if (!recipients.length) {
+    return {
+      emailed: 0,
+      emailError: "Everyone who can close jobs has this email switched off, so no email was sent.",
     };
   }
   if (!process.env.RESEND_API_KEY) {

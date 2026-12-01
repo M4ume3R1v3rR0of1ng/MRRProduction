@@ -15,7 +15,7 @@ import {
   Callout,
   Divider,
 } from "@/shared/components/UIPrimitives";
-import { sendEmail } from "@/shared/utils/email";
+import { NOTIFICATIONS, wantsNotification } from "@/shared/utils/notificationCatalog";
 import { translations } from "@/shared/utils/translations";
 import MfaPanel from "./MfaPanel";
 import DeleteAccountPanel from "./DeleteAccountPanel";
@@ -29,7 +29,8 @@ export default function ProfileView({ user, onUpdateUser, lang = "en" }) {
 
   // Low Stock Routing Alert States
   const [alertPhone, setAlertPhone] = useState(user?.phone_number || "");
-  const [alertEmail, setAlertEmail] = useState(user?.receive_email_alerts || false);
+  // Read-only here: an admin sets each person's notifications (Settings → Users).
+  const [myNotify, setMyNotify] = useState(null);
   const [savingAlerts, setSavingAlerts] = useState(false);
   const [alertMsg, setAlertMsg] = useState({ text: "", isError: false });
 
@@ -45,9 +46,25 @@ export default function ProfileView({ user, onUpdateUser, lang = "en" }) {
     if (user) {
       setName(user.name || user.full_name || "");
       setAlertPhone(user.phone_number || "");
-      setAlertEmail(user.receive_email_alerts || false);
     }
   }, [user]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let live = true;
+    supabase
+      .from("notification_prefs")
+      .select("prefs")
+      .eq("user_id", user.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        // A failed read shows the defaults, which is also what the senders fall back to.
+        if (live) setMyNotify(error ? {} : data?.prefs || {});
+      });
+    return () => {
+      live = false;
+    };
+  }, [user?.id]);
 
   // Action 1: Handle Profile Name Updates
   const handleProfileUpdate = async (e) => {
@@ -86,58 +103,23 @@ export default function ProfileView({ user, onUpdateUser, lang = "en" }) {
     }
   };
 
-  // Action 2: Handle Low Stock Notification Routing Rules
+  // Action 2: Save the phone number. Notifications themselves are set by an admin.
   const saveNotificationPreferences = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     setAlertMsg({ text: "", isError: false });
-
     setSavingAlerts(true);
 
-    // 1. Save preferences to the database profile row
     const { error } = await supabase
       .from("profiles")
-      .update({
-        phone_number: alertPhone.trim(),
-        receive_email_alerts: alertEmail,
-      })
+      .update({ phone_number: alertPhone.trim() })
       .eq("id", user.id);
 
-    if (error) {
-      setSavingAlerts(false);
-      return setAlertMsg({
-        text: `Error updating routing: ${error.message}`,
-        isError: true,
-      });
-    }
-
-    // 2. If Email Alerts are enabled, send an immediate free confirmation receipt
-    if (alertEmail && user?.email) {
-      const confirmMessage =
-        "MRR System Note: Your inventory alert subscription has been successfully updated! You will now receive notifications here whenever items drop below threshold values.";
-
-      try {
-        await sendEmail({
-          to: user.email,
-          subject: "Notification Channels Confirmed",
-          html: `<p>${confirmMessage}</p>`,
-        });
-      } catch (err) {
-        console.error("Failed to dispatch email confirmation receipt payload:", err);
-      }
-    }
-
-    // Pass states upstream so the configuration sticks globally
-    onUpdateUser({
-      ...user,
-      phone_number: alertPhone.trim(),
-      receive_email_alerts: alertEmail,
-    });
-
     setSavingAlerts(false);
-    setAlertMsg({
-      text: "Alert preferences updated! Confirmation sent.",
-      isError: false,
-    });
+    if (error) {
+      return setAlertMsg({ text: `Could not save: ${error.message}`, isError: true });
+    }
+    onUpdateUser({ ...user, phone_number: alertPhone.trim() });
+    setAlertMsg({ text: "Phone number saved.", isError: false });
   };
 
   // Action 3: Handle Security Password Modification Requests
@@ -264,11 +246,11 @@ export default function ProfileView({ user, onUpdateUser, lang = "en" }) {
         <Row gap={4} style={{ marginBottom: 6 }}>
           <Bell size={22} color={C.navy} aria-hidden="true" />
           <Text as="h3" size="xl" weight="black" color={C.navy} style={{ margin: 0 }}>
-            {t.profAlertPrefs}
+            {lang === "es" ? "Notificaciones" : "Notifications"}
           </Text>
         </Row>
         <Text as="p" size="base" color={C.sub} style={{ margin: "0 0 20px 0" }}>
-          Choose how you want to be notified when items hit low-stock thresholds.
+          Your admin decides which notifications you get. This is what is on for you now.
         </Text>
 
         {/* The number is kept even though nothing texts it: OmniSearch matches
@@ -311,24 +293,25 @@ export default function ProfileView({ user, onUpdateUser, lang = "en" }) {
               Sending business SMS in the US also needs A2P 10DLC registration
               before the first message, so this is a project rather than a
               missing function call. Put the toggle back when that exists. */}
-          <Row
-            as="label"
-            gap={4}
-            style={{
-              fontSize: "var(--text-base)",
-              fontWeight: "var(--weight-semibold)",
-              color: C.navy,
-              cursor: "pointer",
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={alertEmail}
-              onChange={(e) => setAlertEmail(e.target.checked)}
-              style={{ width: 16, height: 16 }}
-            />
-            {t.profEnableEmail}
-          </Row>
+          {myNotify === null ? (
+            <Text size="base" color={C.sub}>
+              Loading…
+            </Text>
+          ) : (
+            <Stack gap={1}>
+              {NOTIFICATIONS.map((n) => {
+                const on = wantsNotification(myNotify, n.key);
+                return (
+                  <Row key={n.key} gap={3} style={{ fontSize: "var(--text-base)" }}>
+                    <Text weight="semibold" color={on ? C.gr : C.sub} style={{ width: 28 }}>
+                      {on ? "On" : "Off"}
+                    </Text>
+                    <Text color={on ? C.navy : C.sub}>{n.label}</Text>
+                  </Row>
+                );
+              })}
+            </Stack>
+          )}
         </Stack>
 
         {alertMsg.text && (
@@ -349,7 +332,7 @@ export default function ProfileView({ user, onUpdateUser, lang = "en" }) {
           disabled={savingAlerts}
           style={{ width: "100%", justifyContent: "center" }}
         >
-          {savingAlerts ? "Saving Settings..." : "Save Notification Prefs"}
+          {savingAlerts ? "Saving..." : "Save Phone Number"}
         </Btn>
       </Card>
 

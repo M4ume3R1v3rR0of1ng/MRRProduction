@@ -104,18 +104,23 @@ export async function getEffectivePerms(admin, userId, companyId, role) {
 /**
  * @param {SupabaseClient} admin
  * @param {string} companyId
- * @returns {Promise<{ roster: Array<{ userId: string, name: string, email: string | null, role: string, perms: PermMap }>, error?: string }>}
+ * @returns {Promise<{ roster: Array<{ userId: string, name: string, email: string | null, role: string, perms: PermMap, notify: Record<string, boolean> }>, error?: string }>}
  */
 export async function loadCompanyRoster(admin, companyId) {
-  const [{ data: members, error: memberError }, { data: roleRows }, { data: overrideRows }] =
-    await Promise.all([
-      admin.from("memberships").select("user_id, role, active").eq("company_id", companyId),
-      admin.from("role_permissions").select("role, permissions").eq("company_id", companyId),
-      admin
-        .from("user_permission_overrides")
-        .select("user_id, overrides")
-        .eq("company_id", companyId),
-    ]);
+  const [
+    { data: members, error: memberError },
+    { data: roleRows },
+    { data: overrideRows },
+    notifyPrefs,
+  ] = await Promise.all([
+    admin.from("memberships").select("user_id, role, active").eq("company_id", companyId),
+    admin.from("role_permissions").select("role, permissions").eq("company_id", companyId),
+    admin
+      .from("user_permission_overrides")
+      .select("user_id, overrides")
+      .eq("company_id", companyId),
+    loadNotificationPrefs(admin, companyId),
+  ]);
   if (memberError) return { error: memberError.message, roster: [] };
 
   const active = (members || []).filter((m) => m?.user_id && m.active !== false);
@@ -149,7 +154,35 @@ export async function loadCompanyRoster(admin, companyId) {
           m.role === "admin"
             ? adminPerms()
             : { ...(rolePerms[m.role] || {}), ...(overrides[m.user_id] || {}) },
+        // The admin-set per-person switches (supabase/70). Read with
+        // wantsNotification(member.notify, key) or keepWanting(); an empty object
+        // means every notification is at its default.
+        notify: notifyPrefs.get(String(m.user_id)) || {},
       };
     }),
   };
+}
+
+/**
+ * Each person's saved notification switches for one company, by user id.
+ *
+ * Fails OPEN: if the table is missing (supabase/70 not run yet) or the read fails,
+ * the map is empty and every notification goes out at its default, which is exactly
+ * how things behaved before per-person switches existed. A read error silencing a
+ * company's oil-change escalations would be the worse failure.
+ *
+ * @param {SupabaseClient} admin
+ * @param {string} companyId
+ * @returns {Promise<Map<string, Record<string, boolean>>>}
+ */
+export async function loadNotificationPrefs(admin, companyId) {
+  const { data, error } = await admin
+    .from("notification_prefs")
+    .select("user_id, prefs")
+    .eq("company_id", companyId);
+  if (error) {
+    console.warn(`notification_prefs unreadable for ${companyId}, using defaults:`, error.message);
+    return new Map();
+  }
+  return new Map((data || []).map((r) => [String(r.user_id), r.prefs || {}]));
 }

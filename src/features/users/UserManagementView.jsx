@@ -1,6 +1,6 @@
 // src/features/users/UserManagementView.jsx
 import { useState, useEffect } from "react";
-import { Users as UsersIcon, Lock, Trash2, KeyRound, AlertTriangle } from "lucide-react";
+import { Users as UsersIcon, Lock, Trash2, KeyRound, AlertTriangle, Bell } from "lucide-react";
 import { supabase, getAccessToken } from "@/shared/utils/supabase";
 import { C } from "@/shared/utils/helpers";
 import { validatePassword, PASSWORD_HINT } from "@/features/auth/passwordPolicy";
@@ -26,6 +26,7 @@ import {
 import { logAction } from "@/shared/utils/logger";
 import { translations } from "@/shared/utils/translations";
 import { useNotify } from "@/shared/context/NotificationContext";
+import NotificationSwitchesModal from "./NotificationSwitchesModal";
 
 export default function Users({
   lang = "en",
@@ -43,6 +44,9 @@ export default function Users({
   const [form, setForm] = useState({});
   const [editing, setEditing] = useState(null);
   const [permUser, setPermUser] = useState(null);
+  // Whose notification switches are open. Admin-only, like overrides: RLS on
+  // notification_prefs (supabase/70) refuses everyone else.
+  const [notifyUser, setNotifyUser] = useState(null);
   const [pwForm, setPwForm] = useState({});
   // Lives outside `form` so resetting the form doesn't silently turn invites off.
   const [sendInvite, setSendInvite] = useState(true);
@@ -436,6 +440,16 @@ export default function Users({
                         <Lock size={13} aria-hidden="true" /> Override
                       </Btn>
                     )}
+                    {fullAdmin && (
+                      <Btn
+                        v="ghost"
+                        sz="sm"
+                        onClick={() => setNotifyUser(u)}
+                        title="Turn this person's notifications on or off"
+                      >
+                        <Bell size={13} aria-hidden="true" /> Notifications
+                      </Btn>
+                    )}
                     {canActOn(u) ? (
                       <>
                         <Btn v="ghost" sz="sm" onClick={() => handleEditUser(u)}>
@@ -600,6 +614,21 @@ export default function Users({
             </Stack>
           )}
         </Modal>
+      )}
+
+      {notifyUser && (
+        <NotificationSwitchesModal
+          person={notifyUser}
+          savedBy={currentUser?.id}
+          onClose={() => setNotifyUser(null)}
+          onSaved={(prefs) => {
+            setUsers?.((list) =>
+              list.map((x) => (x.id === notifyUser.id ? { ...x, notify: prefs } : x)),
+            );
+            showToast("Notifications saved.", "success");
+            setNotifyUser(null);
+          }}
+        />
       )}
 
       {modal === "perms" && permUser && (

@@ -23,6 +23,7 @@ import {
 } from "./_shared/tenant.js";
 import { withSentry } from "./_shared/sentry.js";
 import { loadCompanyRoster } from "./_shared/anvilPerms.js";
+import { wantsNotification } from "../../src/shared/utils/notificationCatalog.js";
 import { isEffectivePro } from "./_shared/anvilPro.js";
 import {
   findLowStockItems,
@@ -80,7 +81,12 @@ const rawHandler = async () => {
       const recipients = [
         ...new Set(
           roster
-            .filter((m) => m.perms.inv_edit && m.email)
+            .filter(
+              (m) =>
+                m.perms.inv_edit &&
+                m.email &&
+                wantsNotification(m.notify, "inventory.low_stock_digest"),
+            )
             .map((m) => /** @type {string} */ (m.email).trim().toLowerCase()),
         ),
       ];

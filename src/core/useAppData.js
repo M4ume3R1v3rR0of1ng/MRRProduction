@@ -14,6 +14,22 @@ import {
   PREVIEW_ROLES,
 } from "./rolePreview";
 
+// Each member's admin-set notification switches (supabase/70), as { [userId]: prefs },
+// attached to every user as `user.notify` so the browser notifiers can skip anyone
+// switched off. Fails open: a missing table or a failed read means everyone gets the
+// defaults, which is how things worked before the switches existed.
+async function loadNotifyPrefs(companyId) {
+  const { data, error } = await supabase
+    .from("notification_prefs")
+    .select("user_id, prefs")
+    .eq("company_id", companyId);
+  if (error) {
+    console.warn("Notification switches unavailable, using defaults:", error.message);
+    return {};
+  }
+  return Object.fromEntries((data || []).map((r) => [r.user_id, r.prefs || {}]));
+}
+
 export function useAppData() {
   const [loading, setLoading] = useState(true);
   // ── ADDED LACKING PROGRESS TRACKER STATE ──
@@ -330,10 +346,12 @@ export function useAppData() {
             ? await supabase.from("profiles").select("*").in("id", memberIds)
             : { data: [] };
           const roleByUser = Object.fromEntries((mems || []).map((m) => [m.user_id, m]));
+          const notifyByUser = await loadNotifyPrefs(activeCompanyId);
           setUsers(
             (profs || []).map((p) => {
               const m = roleByUser[p.id];
-              return m ? { ...p, role: m.role, active: m.active } : p;
+              const withNotify = { ...p, notify: notifyByUser[p.id] || {} };
+              return m ? { ...withNotify, role: m.role, active: m.active } : withNotify;
             }),
           );
           setLoadErrors([]);
@@ -462,10 +480,12 @@ export function useAppData() {
             setUsers([]);
           } else {
             const roleByUser = Object.fromEntries((mems || []).map((m) => [m.user_id, m]));
+            const notifyByUser = await loadNotifyPrefs(activeCompanyId);
             setUsers(
               (data || []).map((p) => {
                 const m = roleByUser[p.id];
-                return m ? { ...p, role: m.role, active: m.active } : p;
+                const withNotify = { ...p, notify: notifyByUser[p.id] || {} };
+                return m ? { ...withNotify, role: m.role, active: m.active } : withNotify;
               }),
             );
           }

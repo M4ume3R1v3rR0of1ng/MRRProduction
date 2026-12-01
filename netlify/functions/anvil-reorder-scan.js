@@ -33,6 +33,7 @@
 import { adminClient, platformFromAddress, appOrigin } from "./_shared/tenant.js";
 import { withSentry } from "./_shared/sentry.js";
 import { loadCompanyRoster } from "./_shared/anvilPerms.js";
+import { wantsNotification } from "../../src/shared/utils/notificationCatalog.js";
 import { isEffectivePro } from "./_shared/anvilPro.js";
 import { findReorderCandidates, buildReorderEmail } from "./_shared/reorder.js";
 
@@ -116,11 +117,16 @@ const rawHandler = async () => {
       if (!unsent || unsent.length === 0) continue;
 
       const { roster } = await loadCompanyRoster(admin, companyId);
+      // Members an admin has switched this email off for are dropped from BOTH
+      // lists, so the "also email" box in Settings → ANVIL Pro cannot add them back.
+      const wanting = roster.filter((m) =>
+        wantsNotification(m.notify, "inventory.reorder_waiting"),
+      );
       const memberEmails = new Set(
-        roster.map((m) => (m.email || "").trim().toLowerCase()).filter(Boolean),
+        wanting.map((m) => (m.email || "").trim().toLowerCase()).filter(Boolean),
       );
       const recipients = new Set(
-        roster
+        wanting
           .filter((m) => m.perms.inv_edit && m.email)
           .map((m) => /** @type {string} */ (m.email).trim().toLowerCase()),
       );

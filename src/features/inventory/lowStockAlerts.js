@@ -1,6 +1,15 @@
 // src/features/inventory/lowStockAlerts.js
 import { getAccessToken } from "@/shared/utils/supabase";
 
+// Set per person by an admin (Settings → Users → Notifications), stored in
+// notification_prefs (supabase/70). Before that, each person ticked a box on their own
+// Profile page (profiles.receive_email_alerts). 70 copies those ticks across; until it
+// has run, nobody has a saved switch, so the old tick still decides.
+export function wantsLowStockAlert(user) {
+  const saved = user?.notify?.["inventory.low_stock_alert"];
+  return typeof saved === "boolean" ? saved : !!user?.receive_email_alerts;
+}
+
 // Email opted-in managers when an item's stock crosses its alert threshold
 // downward (was above, now at/below). Crossing-only on purpose: an item that
 // is already below threshold shouldn't fire another email on every pull.
@@ -17,12 +26,12 @@ export async function sendLowStockAlerts(changes, users, showToast) {
     });
     if (crossed.length === 0) return;
 
-    // Only notify users who've opted in via Profile → Inventory Alert Preferences.
+    // Only people an admin has switched this on for. See wantsLowStockAlert.
     const recipients = (users || []).filter(
       (u) =>
         (u.role === "manager" || u.role === "coordinator" || u.role === "warehouse") &&
         u.active &&
-        u.receive_email_alerts &&
+        wantsLowStockAlert(u) &&
         u.email,
     );
     if (recipients.length === 0) return;

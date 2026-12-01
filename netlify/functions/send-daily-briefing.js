@@ -40,6 +40,7 @@
 import { adminClient, USABLE_SUBSCRIPTION_STATES } from "./_shared/tenant.js";
 import { withSentry } from "./_shared/sentry.js";
 import { loadCompanyRoster } from "./_shared/anvilPerms.js";
+import { wantsNotification } from "../../src/shared/utils/notificationCatalog.js";
 import { buildBriefing, loadBriefingData } from "./_shared/anvilBriefing.js";
 import { localParts } from "./_shared/localTime.js";
 
@@ -102,6 +103,8 @@ const rawHandler = async () => {
 
     const rows = [];
     for (const member of roster) {
+      // An admin switched this person's briefing off (Settings → Users → Notifications).
+      if (!wantsNotification(member.notify, "anvil.morning_briefing")) continue;
       const briefing = buildBriefing({ member, perms: member.perms, ...data, today });
       if (!briefing) {
         quiet += 1;

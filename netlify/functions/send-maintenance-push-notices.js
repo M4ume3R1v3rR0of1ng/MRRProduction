@@ -91,6 +91,8 @@ import { withSentry } from "./_shared/sentry.js";
 import { parseDay, projectedOilDueDate } from "./_shared/oilForecast.js";
 import { sendPush, isDeadTokenResponse } from "./_shared/apns.js";
 import { loadFleetManagers, dropUser } from "./_shared/fleetRecipients.js";
+import { loadNotificationPrefs } from "./_shared/anvilPerms.js";
+import { keepWanting, wantsNotification } from "../../src/shared/utils/notificationCatalog.js";
 
 const MAIL_FROM = platformFromAddress("alerts");
 
@@ -605,7 +607,15 @@ const rawHandler = async () => {
     // fleet_edit" and "everybody who does has no email on file" both look
     // identical from the outside, and both mean the escalation this job exists
     // for is going nowhere.
-    const fleetManagers = await loadFleetManagers(admin, company.id);
+    // Per-person switches (Settings → Users → Notifications). A manager who has
+    // this switched off is dropped here; a driver who has, below.
+    const notifyPrefs = await loadNotificationPrefs(admin, company.id);
+    const fleetManagers = keepWanting(
+      await loadFleetManagers(admin, company.id),
+      "fleet.oil_due",
+      notifyPrefs,
+      (p) => p.id,
+    );
     if (!fleetManagers.length) {
       console.warn(
         `send-maintenance-push-notices: company ${company.id} has no fleet manager with an ` +
@@ -621,6 +631,14 @@ const rawHandler = async () => {
       const driverId = vehicle.assignedTo || null;
       const driver = driverId ? driverById.get(driverId) : null;
       const managers = dropUser(fleetManagers, driverId);
+      // Who the DRIVER-facing channels reach. Null when an admin has switched oil-due
+      // notices off for this driver; every channel below no-ops on null, exactly as
+      // for an unassigned truck. driverId itself stays on the notice row, which is
+      // the record of whose truck it is, not a send.
+      const driverWants =
+        !!driverId && wantsNotification(notifyPrefs.get(String(driverId)), "fleet.oil_due");
+      const reachDriverId = driverWants ? driverId : null;
+      const reachDriver = driverWants ? driver : null;
 
       const existingNotice = noticeByVehicle.get(vehicle.id) || null;
       // A request "resolves" this cycle if it's an open Oil Change request
@@ -683,9 +701,15 @@ const rawHandler = async () => {
           driverName: driver?.full_name,
         });
         await Promise.all([
-          pushToUser(admin, driverId, message, vehicleLogLabel, apnsReady),
-          emailPeople(driver ? [driver] : [], company.name, message, vehicleLogLabel),
-          writeAssistantChatMessage(admin, company.id, driverId, message.body, vehicleLogLabel),
+          pushToUser(admin, reachDriverId, message, vehicleLogLabel, apnsReady),
+          emailPeople(reachDriver ? [reachDriver] : [], company.name, message, vehicleLogLabel),
+          writeAssistantChatMessage(
+            admin,
+            company.id,
+            reachDriverId,
+            message.body,
+            vehicleLogLabel,
+          ),
           notifyManagers(admin, {
             companyId: company.id,
             companyName: company.name,
@@ -778,11 +802,17 @@ const rawHandler = async () => {
           daysOverdue: decision.daysOverdue,
         });
         await Promise.all([
-          pushToUser(admin, driverId, message, vehicleLogLabel, apnsReady),
-          emailPeople(driver ? [driver] : [], company.name, message, vehicleLogLabel, {
+          pushToUser(admin, reachDriverId, message, vehicleLogLabel, apnsReady),
+          emailPeople(reachDriver ? [reachDriver] : [], company.name, message, vehicleLogLabel, {
             urgent: true,
           }),
-          writeAssistantChatMessage(admin, company.id, driverId, message.body, vehicleLogLabel),
+          writeAssistantChatMessage(
+            admin,
+            company.id,
+            reachDriverId,
+            message.body,
+            vehicleLogLabel,
+          ),
           notifyManagers(admin, {
             companyId: company.id,
             companyName: company.name,

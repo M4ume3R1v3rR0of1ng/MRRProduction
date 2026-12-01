@@ -50,6 +50,8 @@ import { Resend } from "resend";
 import { adminClient, platformFromAddress } from "./_shared/tenant.js";
 import { withSentry } from "./_shared/sentry.js";
 import { sendPush, isDeadTokenResponse } from "./_shared/apns.js";
+import { loadNotificationPrefs } from "./_shared/anvilPerms.js";
+import { wantsNotification } from "../../src/shared/utils/notificationCatalog.js";
 
 const MAIL_FROM = platformFromAddress("alerts");
 
@@ -321,7 +323,12 @@ const rawHandler = async () => {
     const personById = new Map((people || []).map((p) => [p.id, p]));
     const titleById = new Map((clips || []).map((c) => [c.id, c.title]));
 
+    const notifyPrefs = await loadNotificationPrefs(admin, company.id);
+
     for (const [userId, groups] of pending) {
+      // Switched off for this person by an admin (Settings → Users → Notifications).
+      // Not stamped either: switching it back on resumes the normal schedule.
+      if (!wantsNotification(notifyPrefs.get(String(userId)), "training.due")) continue;
       const person = personById.get(userId);
       const logLabel = `${person?.email || userId} @ ${company.id}`;
 

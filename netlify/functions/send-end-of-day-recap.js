@@ -23,6 +23,7 @@
 import { adminClient, USABLE_SUBSCRIPTION_STATES } from "./_shared/tenant.js";
 import { withSentry } from "./_shared/sentry.js";
 import { loadCompanyRoster } from "./_shared/anvilPerms.js";
+import { wantsNotification } from "../../src/shared/utils/notificationCatalog.js";
 import { loadBriefingData } from "./_shared/anvilBriefing.js";
 import { buildRecap } from "./_shared/anvilRecap.js";
 import { localParts, nextWorkingDay } from "./_shared/localTime.js";
@@ -88,6 +89,8 @@ const rawHandler = async () => {
     const rows = [];
     for (const member of roster) {
       if (alreadyHave.has(String(member.userId))) continue;
+      // An admin switched this person's recap off (Settings → Users → Notifications).
+      if (!wantsNotification(member.notify, "anvil.end_of_day_recap")) continue;
       const recap = buildRecap({ member, perms: member.perms, ...data, today, tomorrow });
       if (!recap) {
         quiet += 1;
