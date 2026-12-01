@@ -17,10 +17,8 @@
 
 import { sendEmail, escapeHtml } from "./email";
 import { getEffectivePerms, DEFAULT_ROLE_PERMS } from "../database/permissions";
-
-// send-email.js caps one request at 10 recipients to keep the relay from being used as
-// a fan-out. Larger shops just get more than one call.
-const MAX_RECIPIENTS_PER_SEND = 10;
+import { channelsFor, pushView } from "./automations";
+import { deliverAutomation, sendPushNotice } from "./pushNotice";
 
 // Urgency strings the two create modals can produce. FleetManagementView offers
 // normal/soon/urgent and MaintenanceRequestsView offers standard/priority/urgent, and
@@ -175,8 +173,13 @@ export async function notifyMaintFiled({
   prefs,
   excludeUserId,
   send = sendEmail,
+  push = sendPushNotice,
 }) {
-  const event = eventForNewRequest(req, prefs);
+  // Picked per channel: with "Urgent" on for push and only "Request filed" on for
+  // email, an urgent ticket buzzes as urgent and emails as an ordinary filing.
+  const emailEvent = eventForNewRequest(req, prefs);
+  const pushEvent = eventForNewRequest(req, pushView(prefs));
+  const event = emailEvent || pushEvent;
   if (!event) return { sent: false, reason: "disabled" };
 
   // A warehouse manager who files their own request shouldn't be emailed about it,
@@ -195,22 +198,21 @@ export async function notifyMaintFiled({
   ];
   if (to.length === 0) return { sent: false, reason: "no-recipients" };
 
-  const mail = buildMaintEmail(event, req);
-  if (!mail) return { sent: false, reason: "unknown-event" };
+  const mail = emailEvent ? buildMaintEmail(emailEvent, req) : null;
+  const pushMail = pushEvent ? buildMaintEmail(pushEvent, req) : null;
+  if (!mail && !pushMail) return { sent: false, reason: "unknown-event" };
 
-  const batches = [];
-  for (let i = 0; i < to.length; i += MAX_RECIPIENTS_PER_SEND) {
-    batches.push(to.slice(i, i + MAX_RECIPIENTS_PER_SEND));
-  }
-
-  try {
-    await Promise.all(
-      batches.map((batch) => send({ to: batch, subject: mail.subject, html: mail.html })),
-    );
-    return { sent: true, event, to };
-  } catch (err) {
-    return { sent: false, reason: "send-failed", error: err?.message };
-  }
+  const r = await deliverAutomation({
+    to,
+    channels: { email: !!mail, push: !!pushMail },
+    mail,
+    pushMail,
+    route: "/requests",
+    send,
+    push,
+  });
+  if (!r.sent) return { sent: false, reason: "send-failed", error: r.error };
+  return { sent: true, event, to, emailed: r.emailed, pushed: r.pushed };
 }
 
 // A ticket moved: tell whoever filed it AND whoever drives the truck.
@@ -238,10 +240,12 @@ export async function notifyMaintStatus({
   prefs,
   actorId,
   send = sendEmail,
+  push = sendPushNotice,
 }) {
   const event = eventForStatus(status);
   if (!event) return { sent: false, reason: "no-event-for-status" };
-  if (!shouldNotifyMaint(event, prefs)) return { sent: false, reason: "disabled" };
+  const channels = MAINT_EVENTS[event] ? channelsFor(prefs, event) : { email: false, push: false };
+  if (!channels.email && !channels.push) return { sent: false, reason: "disabled" };
 
   const requesterId = req?.uid ?? req?.userId;
 
@@ -272,10 +276,7 @@ export async function notifyMaintStatus({
   const mail = buildMaintEmail(event, { ...req, status });
   if (!mail) return { sent: false, reason: "unknown-event" };
 
-  try {
-    await send({ to, subject: mail.subject, html: mail.html });
-    return { sent: true, event, to };
-  } catch (err) {
-    return { sent: false, reason: "send-failed", error: err?.message };
-  }
+  const r = await deliverAutomation({ to, channels, mail, route: "/requests", send, push });
+  if (!r.sent) return { sent: false, reason: "send-failed", error: r.error };
+  return { sent: true, event, to, emailed: r.emailed, pushed: r.pushed };
 }

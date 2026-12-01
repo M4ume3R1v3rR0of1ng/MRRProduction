@@ -80,7 +80,7 @@ describe("notifyJobMove", () => {
       prefs: { approved: true },
       send,
     });
-    expect(res).toEqual({ sent: true, to: "jason@example.com" });
+    expect(res).toEqual({ sent: true, to: "jason@example.com", emailed: true, pushed: false });
     expect(send).toHaveBeenCalledOnce();
     expect(send.mock.calls[0][0].to).toBe("jason@example.com");
   });

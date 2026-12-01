@@ -66,7 +66,9 @@ import {
   TextBtn,
 } from "@/shared/components/UIPrimitives";
 import { sendEmail, escapeHtml as esc } from "@/shared/utils/email";
-import { shouldNotifyJobMove, notifyJobMove } from "./jobNotifications";
+import { notifyJobMove } from "./jobNotifications";
+import { channelsFor } from "@/shared/utils/automations";
+import { deliverAutomation } from "@/shared/utils/pushNotice";
 import { supabase, getAccessToken, updateRowStrict } from "@/shared/utils/supabase";
 import { useNotify } from "@/shared/context/NotificationContext";
 import CrewCalendar from "./CrewCalendar";
@@ -608,20 +610,27 @@ export default function BuildJobs({
       // carries the trailer list — so it stays its own template rather than routing
       // through notifyJobMove.
       const assignedUser = users.find((u) => u.id === apAssign);
-      if (assignedUser?.email && shouldNotifyJobMove("approved", jobNotifications)) {
+      const approvedChannels = channelsFor(jobNotifications, "approved");
+      if (assignedUser?.email && (approvedChannels.email || approvedChannels.push)) {
         const trailerNames = jobTrailers
           .filter((jt) => jt.job_id === sel.id)
           .map((jt) => vehs.find((v) => v.id === jt.trailer_id)?.name)
           .filter(Boolean);
-        sendEmail({
+        // Email and/or phone push, per the two "Approved" switches. Best effort:
+        // deliverAutomation reports failures instead of throwing.
+        deliverAutomation({
           to: assignedUser.email,
-          subject: `Job Approved & Assigned: ${sel.name || sel.title}`,
-          html: `<h2>A job has been approved and assigned to you</h2>
+          channels: approvedChannels,
+          route: "/pull",
+          mail: {
+            subject: `Job Approved & Assigned: ${sel.name || sel.title}`,
+            html: `<h2>A job has been approved and assigned to you</h2>
                  <p><strong>Job:</strong> ${esc(sel.name || sel.title)}</p>
                  <p><strong>PO:</strong> ${esc(sel.po)}</p>
                  <p><strong>Address:</strong> ${esc(sel.addr || "N/A")}</p>
                  ${trailerNames.length > 0 ? `<p><strong>Trailer(s) to bring:</strong> ${trailerNames.map(esc).join(", ")}</p>` : ""}
                  <p>Log in to pull inventory and get started.</p>`,
+          },
         });
       }
 

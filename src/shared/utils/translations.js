@@ -602,7 +602,9 @@ export const translations = {
     stAutomationSendsTo: "Sends to:",
     stSaveAutomations: "Save Automation Rules",
     stAutomationsFootnote:
-      "Automations send when the action happens in the app. Everything starts switched off, so nothing goes out until you turn it on here.",
+      "Automations send when the action happens in the app. Everything starts switched off, so nothing goes out until you turn it on here. Push reaches people who have the Steadwerk iPhone app and allowed notifications.",
+    stChannelEmail: "Email",
+    stChannelPush: "Push",
     stAxIntegration: "AccuLynx Integration",
     stConnected: "Connected",
     stNotConfigured: "Not configured",
@@ -2619,7 +2621,9 @@ export const translations = {
     stAutomationSendsTo: "Se envía a:",
     stSaveAutomations: "Guardar Reglas de Automatización",
     stAutomationsFootnote:
-      "Las automatizaciones se envían cuando la acción ocurre en la aplicación. Todo empieza desactivado, así que no se envía nada hasta que lo active aquí.",
+      "Las automatizaciones se envían cuando la acción ocurre en la aplicación. Todo empieza desactivado, así que no se envía nada hasta que lo active aquí. Las notificaciones push llegan a quienes tienen la aplicación de Steadwerk para iPhone y permitieron las notificaciones.",
+    stChannelEmail: "Correo",
+    stChannelPush: "Push",
     stAxIntegration: "Integración con AccuLynx",
     stConnected: "Conectado",
     stNotConfigured: "Sin configurar",

@@ -161,8 +161,38 @@ export function groupById(groupId) {
 // stored value is merged onto. A group that has never been saved, or a key added to the
 // registry after a company last saved, both resolve to the registry default rather than
 // to undefined.
+//
+// Each automation has two switches: email under its own key (the shape every saved row
+// already has, so nothing resets) and phone push under `<key>_push`. Push defaults OFF
+// everywhere: buzzing people's phones is the admin's call to make.
 export function defaultPrefs(groupId) {
-  return Object.fromEntries(automationsForGroup(groupId).map((a) => [a.key, a.default]));
+  return Object.fromEntries(
+    automationsForGroup(groupId).flatMap((a) => [
+      [a.key, a.default],
+      [pushKey(a.key), false],
+    ]),
+  );
+}
+
+export function pushKey(key) {
+  return `${key}_push`;
+}
+
+/** { email, push } for one automation, from a group's saved prefs. */
+export function channelsFor(prefs, key) {
+  return { email: prefs?.[key] === true, push: prefs?.[pushKey(key)] === true };
+}
+
+/**
+ * The push half of a group's prefs, keyed like the email half ({ filed: true, ... }),
+ * so code that picks an event from prefs can run once per channel.
+ */
+export function pushView(prefs) {
+  const out = {};
+  for (const [k, v] of Object.entries(prefs || {})) {
+    if (k.endsWith("_push")) out[k.slice(0, -5)] = v;
+  }
+  return out;
 }
 
 // Stored value → the prefs object the notify helpers read. Unknown keys in the stored
@@ -180,6 +210,9 @@ export function mergePrefs(groupId, stored) {
 // registry doesn't define.
 export function serializePrefs(groupId, form) {
   return Object.fromEntries(
-    automationsForGroup(groupId).map((a) => [a.key, !!(form && form[a.key])]),
+    automationsForGroup(groupId).flatMap((a) => [
+      [a.key, !!(form && form[a.key])],
+      [pushKey(a.key), !!(form && form[pushKey(a.key)])],
+    ]),
   );
 }

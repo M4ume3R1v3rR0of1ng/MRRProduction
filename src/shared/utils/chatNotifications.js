@@ -18,10 +18,10 @@
 
 import { sendEmail, escapeHtml } from "./email";
 import { knownNamesFrom, newMentionedNames, resolveMentionedUsers } from "./mentions";
-
-// send-email.js caps one request at 10 recipients to keep the relay from being used as a
-// fan-out. A message that names more than ten people just takes more than one call.
-const MAX_RECIPIENTS_PER_SEND = 10;
+import { channelsFor } from "./automations";
+// deliverAutomation batches at send-email.js's 10-recipient cap, so a message that
+// names more than ten people just takes more than one call.
+import { deliverAutomation, sendPushNotice } from "./pushNotice";
 
 // How much of the message to quote. Chat messages are usually a line or two; a pasted
 // wall of text should not become a wall of email.
@@ -71,8 +71,10 @@ export async function notifyChatMention({
   senderName,
   hasPhoto = false,
   send = sendEmail,
+  push = sendPushNotice,
 }) {
-  if (!prefs || prefs.mentioned !== true) return { sent: false, reason: "disabled" };
+  const channels = channelsFor(prefs, "mentioned");
+  if (!channels.email && !channels.push) return { sent: false, reason: "disabled" };
 
   // Built from the whole roster, deactivated staff included, so this matches exactly what
   // the bubble highlights. They are dropped at recipient resolution instead — see the
@@ -89,17 +91,7 @@ export async function notifyChatMention({
   const to = recipients.map((u) => String(u.email).trim().toLowerCase());
   const mail = buildMentionEmail({ senderName, message, hasPhoto });
 
-  const batches = [];
-  for (let i = 0; i < to.length; i += MAX_RECIPIENTS_PER_SEND) {
-    batches.push(to.slice(i, i + MAX_RECIPIENTS_PER_SEND));
-  }
-
-  try {
-    await Promise.all(
-      batches.map((batch) => send({ to: batch, subject: mail.subject, html: mail.html })),
-    );
-    return { sent: true, event: "mentioned", to, names: fresh };
-  } catch (err) {
-    return { sent: false, reason: "send-failed", error: err?.message };
-  }
+  const r = await deliverAutomation({ to, channels, mail, route: "/dashboard", send, push });
+  if (!r.sent) return { sent: false, reason: "send-failed", error: r.error };
+  return { sent: true, event: "mentioned", to, names: fresh, emailed: r.emailed, pushed: r.pushed };
 }

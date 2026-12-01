@@ -16,6 +16,8 @@
 // injectable.
 
 import { sendEmail, escapeHtml } from "./email";
+import { channelsFor } from "./automations";
+import { deliverAutomation, sendPushNotice } from "./pushNotice";
 
 // THE COLUMN IS camelCase. vehicles."assignedTo" is the real, quoted column name —
 // supabase/19_maintenance_vehicle_swap.sql:56 looks it up by that exact spelling and
@@ -136,8 +138,10 @@ export async function notifySpareLent({
   actorId,
   lentByName,
   send = sendEmail,
+  push = sendPushNotice,
 }) {
-  if (!prefs || prefs.assigned !== true) return { sent: false, reason: "disabled" };
+  const channels = channelsFor(prefs, "assigned");
+  if (!channels.email && !channels.push) return { sent: false, reason: "disabled" };
 
   // The serviced vehicle had nobody on it. The loan still makes sense (the spare is
   // staged ready for whoever takes the work) but there is no driver to write to.
@@ -153,12 +157,22 @@ export async function notifySpareLent({
 
   const mail = buildSpareLoanEmail(spare, { servicedVehicle, scheduledDate, lentByName });
 
-  try {
-    await send({ to: driver.email, subject: mail.subject, html: mail.html });
-    return { sent: true, event: "spare-lent", to: driver.email };
-  } catch (err) {
-    return { sent: false, reason: "send-failed", error: err?.message };
-  }
+  const r = await deliverAutomation({
+    to: driver.email,
+    channels,
+    mail,
+    route: "/fleet",
+    send,
+    push,
+  });
+  if (!r.sent) return { sent: false, reason: "send-failed", error: r.error };
+  return {
+    sent: true,
+    event: "spare-lent",
+    to: driver.email,
+    emailed: r.emailed,
+    pushed: r.pushed,
+  };
 }
 
 // A vehicle changed hands: tell the driver who now has it. Returns a result rather than
@@ -184,8 +198,10 @@ export async function notifyVehicleAssigned({
   actorId,
   assignedByName,
   send = sendEmail,
+  push = sendPushNotice,
 }) {
-  if (!prefs || prefs.assigned !== true) return { sent: false, reason: "disabled" };
+  const channels = channelsFor(prefs, "assigned");
+  if (!channels.email && !channels.push) return { sent: false, reason: "disabled" };
 
   const next = String(driverId ?? "").trim();
   if (!next) return { sent: false, reason: "unassigned" };
@@ -200,10 +216,14 @@ export async function notifyVehicleAssigned({
 
   const mail = buildAssignmentEmail(vehicle, { assignedByName });
 
-  try {
-    await send({ to: driver.email, subject: mail.subject, html: mail.html });
-    return { sent: true, event: "assigned", to: driver.email };
-  } catch (err) {
-    return { sent: false, reason: "send-failed", error: err?.message };
-  }
+  const r = await deliverAutomation({
+    to: driver.email,
+    channels,
+    mail,
+    route: "/fleet",
+    send,
+    push,
+  });
+  if (!r.sent) return { sent: false, reason: "send-failed", error: r.error };
+  return { sent: true, event: "assigned", to: driver.email, emailed: r.emailed, pushed: r.pushed };
 }

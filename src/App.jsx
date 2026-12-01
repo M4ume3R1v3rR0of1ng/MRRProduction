@@ -254,6 +254,14 @@ export default function App() {
       onNotificationTap: (data) => {
         if ((data?.type === "oil_due" || data?.type === "oil_due_urgent") && data?.vehicleId) {
           navigate(`/fleet?open=${encodeURIComponent(data.vehicleId)}`);
+        } else if (
+          data?.type === "automation" &&
+          typeof data.route === "string" &&
+          /^\/[a-z-]*(\?[\w=&%-]*)?$/i.test(data.route)
+        ) {
+          // A Settings → Automations push (job, ticket, vehicle, chat mention) opens
+          // the page it is about. In-app paths only; send-push.js filters the same way.
+          navigate(data.route);
         }
       },
     });

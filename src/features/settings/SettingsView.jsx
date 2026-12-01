@@ -18,6 +18,7 @@ import {
   Loader2,
   AlertTriangle,
   Sparkles,
+  Smartphone,
 } from "lucide-react";
 import { supabase, getAccessToken } from "@/shared/utils/supabase";
 import { C, HEX, compressImg } from "@/shared/utils/helpers";
@@ -62,6 +63,7 @@ import {
   automationsForGroup,
   mergePrefs,
   serializePrefs,
+  pushKey,
 } from "@/shared/utils/automations";
 
 // ── Design tokens ────────────────────────────────────────────────────────────
@@ -704,10 +706,32 @@ export default function SettingsView({
                         <strong>{row.recipient}</strong>
                       </Row>
                     </Stack>
-                    <Toggle
-                      on={!!automationForm[group.id]?.[row.key]}
-                      onChange={() => toggleAutomation(group.id, row.key)}
-                    />
+                    {/* Two switches per automation: email, and phone push to the
+                        Steadwerk iPhone app. Push only reaches people who installed
+                        the app and allowed notifications. */}
+                    <Row gap={4} style={{ flexShrink: 0 }}>
+                      {[
+                        { key: row.key, label: t.stChannelEmail, Icon: Mail },
+                        { key: pushKey(row.key), label: t.stChannelPush, Icon: Smartphone },
+                      ].map(({ key, label, Icon }) => (
+                        <Stack key={key} gap={1} align="center">
+                          <Row
+                            gap="3px"
+                            style={{
+                              fontSize: "var(--text-2xs)",
+                              color: T.slateL,
+                              fontWeight: 700,
+                            }}
+                          >
+                            <Icon size={10} aria-hidden="true" /> {label}
+                          </Row>
+                          <Toggle
+                            on={!!automationForm[group.id]?.[key]}
+                            onChange={() => toggleAutomation(group.id, key)}
+                          />
+                        </Stack>
+                      ))}
+                    </Row>
                   </Row>
                 ))}
               </Card>

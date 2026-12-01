@@ -69,9 +69,13 @@ describe("defaultPrefs", () => {
   it("preserves the one job default that was already firing", () => {
     expect(defaultPrefs("jobs")).toEqual({
       approved: true,
+      approved_push: false,
       active: false,
+      active_push: false,
       completed: false,
+      completed_push: false,
       closed: false,
+      closed_push: false,
     });
   });
 
@@ -82,11 +86,15 @@ describe("defaultPrefs", () => {
 
 describe("mergePrefs", () => {
   it("layers a stored blob over the registry defaults", () => {
-    expect(mergePrefs("jobs", { closed: true })).toEqual({
+    expect(mergePrefs("jobs", { closed: true, active_push: true })).toEqual({
       approved: true,
+      approved_push: false,
       active: false,
+      active_push: true,
       completed: false,
+      completed_push: false,
       closed: true,
+      closed_push: false,
     });
   });
 
@@ -106,11 +114,15 @@ describe("mergePrefs", () => {
 
 describe("serializePrefs", () => {
   it("writes a real boolean for every registry key", () => {
-    expect(serializePrefs("maintenance", { filed: 1, urgent: true })).toEqual({
+    expect(serializePrefs("maintenance", { filed: 1, urgent: true, urgent_push: 1 })).toEqual({
       filed: true,
+      filed_push: false,
       urgent: true,
+      urgent_push: true,
       scheduled: false,
+      scheduled_push: false,
       completed: false,
+      completed_push: false,
     });
   });
 

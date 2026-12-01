@@ -9,7 +9,8 @@
 // only impure part is the actual send, which is injectable.
 
 import { sendEmail, escapeHtml } from "@/shared/utils/email";
-import { defaultPrefs } from "@/shared/utils/automations";
+import { defaultPrefs, channelsFor } from "@/shared/utils/automations";
+import { deliverAutomation, sendPushNotice } from "@/shared/utils/pushNotice";
 
 // The status a job just ENTERED → how it's described to the supervisor. Keys match the
 // four transitions the enforcement trigger already gates (see supabase/12).
@@ -72,8 +73,18 @@ export function buildJobMoveEmail(transition, job) {
 // Resolve the assigned supervisor and email them, IF the company enabled this move.
 // Returns a result rather than throwing — a status change must never fail because an
 // email couldn't be sent. `send` is injectable so tests don't hit the network.
-export async function notifyJobMove({ transition, job, users = [], prefs, send = sendEmail }) {
-  if (!shouldNotifyJobMove(transition, prefs)) return { sent: false, reason: "disabled" };
+// Email and phone push are separate switches per transition (Settings → Automations).
+export async function notifyJobMove({
+  transition,
+  job,
+  users = [],
+  prefs,
+  send = sendEmail,
+  push = sendPushNotice,
+}) {
+  if (!JOB_MOVE_EVENTS[transition]) return { sent: false, reason: "disabled" };
+  const channels = channelsFor(prefs, transition);
+  if (!channels.email && !channels.push) return { sent: false, reason: "disabled" };
 
   const supId = job?.assignedto || job?.assignedTo;
   const sup = users.find((u) => u && u.id === supId);
@@ -82,10 +93,14 @@ export async function notifyJobMove({ transition, job, users = [], prefs, send =
   const mail = buildJobMoveEmail(transition, job);
   if (!mail) return { sent: false, reason: "unknown-transition" };
 
-  try {
-    await send({ to: sup.email, subject: mail.subject, html: mail.html });
-    return { sent: true, to: sup.email };
-  } catch (err) {
-    return { sent: false, reason: "send-failed", error: err?.message };
-  }
+  const r = await deliverAutomation({
+    to: sup.email,
+    channels,
+    mail,
+    route: transition === "approved" ? "/pull" : "/buildjobs",
+    send,
+    push,
+  });
+  if (!r.sent) return { sent: false, reason: "send-failed", error: r.error };
+  return { sent: true, to: sup.email, emailed: r.emailed, pushed: r.pushed };
 }
