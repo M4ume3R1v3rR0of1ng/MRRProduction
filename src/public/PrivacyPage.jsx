@@ -21,8 +21,8 @@
 //                 vehicle-attachments, inventory-attachments, training-media
 //   Processors    Supabase, Netlify, Stripe, Resend, Anthropic, AccuLynx,
 //                 Open-Meteo, Sentry (netlify/functions/*, src/shared/utils/sentry.js)
-//   Local storage mrr_remember_email, sw_lang, the theme preference, and the
-//                 Supabase session
+//   Local storage mrr_remember_email, sw_stay_signed_in, sw_lang, the theme
+//                 preference, and the Supabase session
 //   Retention     audit logs are deleted after 30 days by
 //                 archive_old_audit_logs() in supabase/03_functions.sql
 //   Fonts         self-hosted from public/fonts/ (src/tokens.css) — no request to
@@ -286,8 +286,8 @@ const SECTIONS = [
             every time you open the app.
           </li>
           <li>
-            <b>Your language and theme choice</b>, and your email address if you ticked "remember me" on the sign-in
-            screen — so the app looks and behaves the way you left it.
+            <b>Your language and theme choice</b>, and, if you ticked "remember me" on the sign-in screen, your email
+            address and a note to keep that device signed in — so the app looks and behaves the way you left it.
           </li>
           <li>
             <b>Fonts, served by us.</b> The app's typefaces are bundled with the app itself rather than fetched from

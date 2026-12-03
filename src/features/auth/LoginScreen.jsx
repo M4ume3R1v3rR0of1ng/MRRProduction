@@ -38,6 +38,7 @@ import { logAction } from "@/shared/utils/logger";
 import { translations } from "@/shared/utils/translations";
 import { SteadwerkLockup, BRAND } from "@/shared/components/SteadwerkMark";
 import { useDocumentMeta } from "@/shared/hooks/useDocumentMeta";
+import { setStaySignedIn } from "./staySignedIn";
 
 // Display-only prices for the plan toggle. These must match the amounts on the
 // Stripe Prices that create-checkout bills (STRIPE_BASE_PRICE_ID / STRIPE_ANNUAL_PRICE_ID);
@@ -396,12 +397,15 @@ export default function LoginScreen({
       // Only the password form owns the "remember my email" box. A restored
       // session must not clear a saved address just because that checkbox isn't
       // on screen.
+      // Ticking it also keeps this device signed in (no idle sign-out); see
+      // staySignedIn.js.
       if (remember) {
         if (rememberMe) {
           localStorage.setItem("mrr_remember_email", email.trim().toLowerCase());
         } else {
           localStorage.removeItem("mrr_remember_email");
         }
+        setStaySignedIn(rememberMe);
       }
 
       const withName = {
@@ -646,6 +650,10 @@ export default function LoginScreen({
             <Fld label={t.email}>
               <Inp
                 type="email"
+                name="email"
+                // Tells the phone's / browser's password manager this is the
+                // account name, so it offers to save and fill the password.
+                autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder={t.lgEmailPlaceholder}
@@ -656,6 +664,8 @@ export default function LoginScreen({
             <Fld label={t.password}>
               <Inp
                 type="password"
+                name="password"
+                autoComplete={mode === "signup" ? "new-password" : "current-password"}
                 value={pass}
                 onChange={(e) => setPass(e.target.value)}
                 onKeyDown={(e) =>

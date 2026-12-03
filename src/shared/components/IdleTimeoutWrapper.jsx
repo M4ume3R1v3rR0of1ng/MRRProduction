@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 
 import { translations } from "../utils/translations";
+import { isStaySignedIn } from "../../features/auth/staySignedIn";
 // ── ACCEPT THE TIMEOUT PROP WITH A 5-MINUTE DEFAULT FALLBACK ──
 export default function IdleTimeoutWrapper({
   children,
@@ -19,8 +20,9 @@ export default function IdleTimeoutWrapper({
   const resetTimer = () => {
     if (timerRef.current) clearTimeout(timerRef.current); //[cite: 4]
 
-    if (isAuthenticated) {
-      //[cite: 4]
+    // A device where Remember Me was ticked stays signed in; the idle sign-out
+    // is for shared devices. Read at each reset so a fresh sign-in takes effect.
+    if (isAuthenticated && !isStaySignedIn()) {
       timerRef.current = setTimeout(() => {
         handleTimeout();
       }, TIMEOUT_IN_MS); //[cite: 4]
