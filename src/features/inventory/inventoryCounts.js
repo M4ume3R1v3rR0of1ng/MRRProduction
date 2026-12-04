@@ -240,6 +240,44 @@ export function previousClosedCount(counts, period) {
   return best;
 }
 
+// The stretch of days a count sheet reconciles: from the day after the count that
+// opens it, through the end of this period.
+//
+// WHY NOT JUST THE PERIOD. The opening balance is the last CLOSED count, which can
+// be weeks back: a company that closed October and then switched to weekly opens
+// week 49 from October's numbers. Counting only week 49's pulls and receipts on
+// top of that threw away all of November — "nothing was used" while the shelf was
+// visibly emptier, and every line read as missing material. Movement has to cover
+// every day since the count the opening came from, or opening + movement is not
+// what should be on the shelf.
+//
+// With no earlier count (or one that does not end before this period) it is just
+// the period itself.
+export function countWindow(period, prevCount) {
+  const start = periodStart(period);
+  const end = periodEnd(period);
+  if (!start || !end) return null;
+  const prevEnd = prevCount ? periodEnd(prevCount.period) : null;
+  if (prevEnd && prevEnd < start) {
+    const d = parseDay(prevEnd);
+    d.setDate(d.getDate() + 1);
+    return { start: formatDay(d), end };
+  }
+  return { start, end };
+}
+
+// A period string or a { start, end } window, to { start, end }.
+const toWindow = (periodOrWindow) =>
+  periodOrWindow && typeof periodOrWindow === "object"
+    ? periodOrWindow
+    : { start: periodStart(periodOrWindow), end: periodEnd(periodOrWindow) };
+
+const windowContains = (w, d) => {
+  if (!d || !w?.start || !w?.end) return false;
+  const day = formatDay(parseDay(d));
+  return day >= w.start && day <= w.end;
+};
+
 // ── When a job line moved ────────────────────────────────────────────────────
 //
 // Pulls and returns are two events on different days, and a job that pulls in
@@ -264,7 +302,9 @@ export const returnDateOf = (job, line) =>
 
 // Net material that left the yard for jobs in this period, per inventory id.
 // Returns are subtracted in the period they came BACK, not the period they went out.
+// `period` may also be a { start, end } window (see countWindow).
 export function usageByItem(jobs, period) {
+  const w = toWindow(period);
   const out = new Map();
   const add = (iid, field, qty) => {
     if (!iid || !qty) return;
@@ -282,8 +322,8 @@ export function usageByItem(jobs, period) {
       if (!line || !line.iid) continue;
       const pulled = parseFloat(line.pulled) || 0;
       const returned = parseFloat(line.returned) || 0;
-      if (pulled && periodContains(period, pullDateOf(job, line))) add(line.iid, "pulled", pulled);
-      if (returned && periodContains(period, returnDateOf(job, line)))
+      if (pulled && windowContains(w, pullDateOf(job, line))) add(line.iid, "pulled", pulled);
+      if (returned && windowContains(w, returnDateOf(job, line)))
         add(line.iid, "returned", returned);
     }
   }
@@ -297,11 +337,12 @@ export function usageByItem(jobs, period) {
 // variance instead. That is the honest outcome — an unexplained write-off and an
 // unexplained disappearance are the same event as far as the shelf is concerned.
 export function movementByItem(item, period) {
+  const w = toWindow(period);
   let received = 0;
   let adjusted = 0;
   let shortfall = 0;
   for (const b of item?.batches || []) {
-    if (!periodContains(period, b?.rcvd)) continue;
+    if (!windowContains(w, b?.rcvd)) continue;
     const qty = parseFloat(b?.qty) || 0;
     const kind = batchKind(b);
     if (kind === "receipt") received += qty;
@@ -324,8 +365,18 @@ const round = (n) => Math.round((n + Number.EPSILON) * 10000) / 10000;
 // `entries` is what people have typed so far, as { [iid]: { counted, at, by } }.
 // Lines with nothing typed carry counted: null, which is NOT the same as zero —
 // "nobody has counted this yet" must never render as "we have none".
-export function buildCountLines(inv, jobs, period, { previousLines = [], entries = {} } = {}) {
-  const usage = usageByItem(jobs, period);
+//
+// `window` (from countWindow) is the stretch of days movement is counted over. It
+// must start the day after the count `previousLines` came from; it defaults to the
+// period itself.
+export function buildCountLines(
+  inv,
+  jobs,
+  period,
+  { previousLines = [], entries = {}, window = null } = {},
+) {
+  const span = window || toWindow(period);
+  const usage = usageByItem(jobs, span);
   const prevCounted = new Map(
     (previousLines || [])
       .filter((l) => l && l.iid != null && l.counted != null)
@@ -335,7 +386,7 @@ export function buildCountLines(inv, jobs, period, { previousLines = [], entries
   return (inv || [])
     .filter(Boolean)
     .map((item) => {
-      const { received, adjusted, shortfall } = movementByItem(item, period);
+      const { received, adjusted, shortfall } = movementByItem(item, span);
       const u = usage.get(item.id) || { pulled: 0, returned: 0 };
       const used = u.pulled - u.returned;
       const onHand = tot(item);

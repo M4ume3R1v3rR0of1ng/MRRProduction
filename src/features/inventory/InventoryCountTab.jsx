@@ -41,11 +41,21 @@ import {
   periodLabel,
   periodStart,
   previousClosedCount,
+  countWindow,
   cadenceOf,
   CADENCES,
   MONTHLY,
   WEEKLY,
 } from "./inventoryCounts";
+
+const spanDay = (d) =>
+  d
+    ? new Date(`${d}T12:00:00`).toLocaleDateString(undefined, {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      })
+    : "";
 
 // The company's counting cadence, as a bare string ("monthly" | "weekly") rather
 // than JSON. Every other settings row holds an object and is JSON.stringify'd;
@@ -140,6 +150,9 @@ export default function InventoryCountTab({
   // never bridge a cadence change. See previousClosedCount.
   const prevRow = useMemo(() => previousClosedCount(counts, period), [counts, period]);
   const isClosed = countRow?.status === "closed";
+  // Receipts and usage are counted from the day after prevRow ended, not just
+  // this period, or a gap between counts drops out of "expected". See countWindow.
+  const span = useMemo(() => countWindow(period, prevRow), [period, prevRow]);
 
   // Typed values, saved plus unsaved, as { [iid]: { counted, at, by } }.
   const entries = useMemo(() => {
@@ -230,8 +243,12 @@ export default function InventoryCountTab({
   // later period was measured against.
   const lines = useMemo(() => {
     if (isClosed) return countRow.lines || [];
-    return buildCountLines(inv, jobs, period, { previousLines: prevRow?.lines || [], entries });
-  }, [isClosed, countRow, inv, jobs, period, prevRow, entries]);
+    return buildCountLines(inv, jobs, period, {
+      previousLines: prevRow?.lines || [],
+      entries,
+      window: span,
+    });
+  }, [isClosed, countRow, inv, jobs, period, prevRow, entries, span]);
 
   const summary = useMemo(() => summarizeCount(lines), [lines]);
   const flagged = useMemo(() => flaggedLines(lines), [lines]);
@@ -318,6 +335,7 @@ export default function InventoryCountTab({
       const frozen = buildCountLines(inv, jobs, period, {
         previousLines: prevRow?.lines || [],
         entries,
+        window: span,
       });
       const stamp = {
         status: "closed",
@@ -572,7 +590,10 @@ export default function InventoryCountTab({
         >
           {t.cntOpenBanner}
           {prevRow?.status === "closed"
-            ? ` ${t.cntOpeningFromCount.replace("{period}", periodLabel(prevRow.period))}`
+            ? ` ${t.cntOpeningFromCount
+                .replace("{period}", periodLabel(prevRow.period))
+                .replace("{from}", spanDay(span?.start))
+                .replace("{to}", spanDay(span?.end))}`
             : ` ${t.cntOpeningFromBook}`}
         </Callout>
       )}

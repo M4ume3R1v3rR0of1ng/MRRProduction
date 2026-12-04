@@ -72,7 +72,8 @@ export const translations = {
     cntFormula:
       "Expected = opening + received + adjustments − used on jobs. Variance = counted − expected. Bleed rate is net variance as a share of everything that passed through the yard this period, so a fast-moving item is not judged against the little left at month end. Only counted lines are included.",
     cntOpenBanner: "This period is open. Numbers update as stock is received and pulled.",
-    cntOpeningFromCount: "Opening balances come from the {period} count.",
+    cntOpeningFromCount:
+      "Opening balances come from the {period} count, so received and used cover everything since it: {from} to {to}.",
     cntOpeningFromBook:
       "No previous count exists, so opening balances are rolled back from the current book. The first closed period is what makes later ones exact.",
     cntClosedBanner: "{period} is closed.",
@@ -2097,7 +2098,8 @@ export const translations = {
       "Esperado = inicial + recibido + ajustes − usado en trabajos. Variación = contado − esperado. La tasa de pérdida es la variación neta como parte de todo lo que pasó por el almacén en el período, para no juzgar un artículo de alta rotación contra lo poco que queda a fin de mes. Solo se incluyen las líneas contadas.",
     cntOpenBanner:
       "Este período está abierto. Los números se actualizan conforme se recibe y se retira stock.",
-    cntOpeningFromCount: "Los saldos iniciales vienen del conteo de {period}.",
+    cntOpeningFromCount:
+      "Los saldos iniciales vienen del conteo de {period}, así que lo recibido y lo usado cubren todo desde entonces: del {from} al {to}.",
     cntOpeningFromBook:
       "No existe un conteo anterior, así que los saldos iniciales se calculan hacia atrás desde el libro actual. El primer período cerrado es lo que hace exactos a los siguientes.",
     cntClosedBanner: "{period} está cerrado.",

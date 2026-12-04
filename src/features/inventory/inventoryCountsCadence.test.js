@@ -388,3 +388,49 @@ describe("bleedTrend across a cadence switch", () => {
     expect(bleedTrend(counts, "i1").map((p) => p.period)).toEqual(["2026-W05", "2026-12"]);
   });
 });
+
+describe("a weekly count opened from an older monthly count", async () => {
+  const { buildCountLines, countWindow } = await import("./inventoryCounts");
+  // October closed with 100 counted. Nothing was counted in November. Week 49
+  // (Nov 30 – Dec 6, 2026) is being counted now.
+  const october = {
+    period: "2026-10",
+    status: "closed",
+    lines: [{ iid: "a", counted: 100 }],
+  };
+  const inv = [
+    {
+      id: "a",
+      name: "Ridge vent",
+      batches: [
+        { id: "b_nov", qty: 20, rem: 20, rcvd: "2026-11-10" },
+        { id: "b_oct", qty: 60, rem: 60, rcvd: "2026-10-01" },
+      ],
+    },
+  ];
+  const jobs = [
+    { status: "completed", items: [{ iid: "a", pulled: 30, pulledAt: "2026-11-12T15:00:00Z" }] },
+    { status: "active", items: [{ iid: "a", pulled: 5, pulledAt: "2026-12-01T15:00:00Z" }] },
+  ];
+
+  it("counts movement from the day after October ended", () => {
+    expect(countWindow("2026-W49", october)).toEqual({ start: "2026-11-01", end: "2026-12-06" });
+  });
+
+  it("includes November's usage and receipts in expected", () => {
+    const [line] = buildCountLines(inv, jobs, "2026-W49", {
+      previousLines: october.lines,
+      window: countWindow("2026-W49", october),
+      entries: { a: { counted: 85 } },
+    });
+    expect(line.opening).toBe(100);
+    expect(line.received).toBe(20);
+    expect(line.used).toBe(35);
+    expect(line.expected).toBe(85);
+    expect(line.variance).toBe(0);
+  });
+
+  it("with no earlier count, the window is just the period", () => {
+    expect(countWindow("2026-W49", null)).toEqual({ start: "2026-11-30", end: "2026-12-06" });
+  });
+});
