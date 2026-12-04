@@ -140,6 +140,7 @@ in SQL, change it there too.
 | 68  | `68_acculynx_out_of_date.sql`                 | **Required for "AccuLynx out of date".** Three `jobs` columns recording what our expense line in AccuLynx says and what a later correction says it should be. Drives the Build Jobs badge, the REVISED report and the email to `jobs_close` holders.                                                                |
 | 69  | `69_acculynx_change_watch.sql`                | **Run with 68.** A trigger marks any synced job whose materials or PO change, whoever changed them, and the hourly retry flags the cost out of date or moves the job to its new PO. Catches the corrections the browser could not report.                                                                           |
 | 70  | `70_notification_prefs.sql`                   | **Required for per-person notification switches.** Admin-only table of which notifications each person gets (Settings → Users → Notifications). Copies the old Profile low-stock opt-in across so nobody's alerts change.                                                                                           |
+| 71  | `71_edit_maintenance_service.sql`             | **Required for editing a completed maintenance ticket.** Corrects the ticket, its PDF and the truck's service-log entry together.                                                                                                                                                                                   |
 
 ## Adding a migration
 

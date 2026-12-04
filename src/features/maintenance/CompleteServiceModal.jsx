@@ -53,6 +53,23 @@ export const guessServiceType = (reqType) => {
   return SERVICE_TYPES.includes(first) ? first : "";
 };
 
+// The form as it was saved, for an edit. Reads both spellings, like maintenancePdf
+// does, and turns numbers back into the strings the inputs hold.
+export const savedForm = (req) => {
+  const num = (v) => (v === null || v === undefined || v === "" ? "" : String(v));
+  const date = String(req?.service_date ?? req?.serviceDate ?? "").slice(0, 10);
+  return {
+    serviceType: req?.service_type || req?.serviceType || guessServiceType(req?.type),
+    serviceDate: date || todayLocal(),
+    shopId: req?.shop_id || null,
+    performedBy: req?.performed_by || req?.performedBy || "",
+    mileage: num(req?.mileage),
+    cost: num(req?.cost),
+    notes: req?.wh_notes || req?.whNotes || "",
+    driverChoice: "unchanged",
+  };
+};
+
 export default function CompleteServiceModal({
   req,
   vehs = [],
@@ -62,7 +79,11 @@ export default function CompleteServiceModal({
   onSubmit,
   onClose,
   lang = "en",
+  // "edit" reopens a COMPLETED ticket with what was saved, to correct it. The driver
+  // question and the scheduling notes belong to closing the ticket, so they are hidden.
+  mode = "complete",
 }) {
+  const editing = mode === "edit";
   const t = translations[lang] || translations.en;
   // Stored value -> label, the same split MaintenanceRequestModal draws: the
   // English string goes to the service log, only the option text translates.
@@ -86,18 +107,22 @@ export default function CompleteServiceModal({
   // A ticket scheduled at a shop starts with that shop picked and its name as
   // Performed By, since that is who most likely did the work.
   const scheduledShopName = shopName(req.shop_id, shops);
-  const [form, setForm] = useState({
-    serviceType: guessServiceType(req.type),
-    serviceDate: todayLocal(),
-    shopId: scheduledShopName ? req.shop_id : null,
-    performedBy: scheduledShopName || user?.name || user?.email || "",
-    mileage: "",
-    cost: "",
-    notes: "",
-    // "unchanged" leaves whatever the swap-revert trigger decides; "clear" and
-    // a user id are explicit human choices that override it.
-    driverChoice: "unchanged",
-  });
+  const [form, setForm] = useState(
+    editing
+      ? savedForm(req)
+      : {
+          serviceType: guessServiceType(req.type),
+          serviceDate: todayLocal(),
+          shopId: scheduledShopName ? req.shop_id : null,
+          performedBy: scheduledShopName || user?.name || user?.email || "",
+          mileage: "",
+          cost: "",
+          notes: "",
+          // "unchanged" leaves whatever the swap-revert trigger decides; "clear" and
+          // a user id are explicit human choices that override it.
+          driverChoice: "unchanged",
+        },
+  );
   const [submitting, setSubmitting] = useState(false);
 
   const submit = async () => {
@@ -109,7 +134,9 @@ export default function CompleteServiceModal({
       showToast(`${t.csMissingPrefix} ${missing.join(", ")}.`, "warning");
       return;
     }
-    if (form.mileage && veh && parseFloat(form.mileage) < (parseFloat(veh.mi) || 0)) {
+    // Not on an edit: the truck has usually been driven since, so its odometer is
+    // ahead of the reading being corrected.
+    if (!editing && form.mileage && veh && parseFloat(form.mileage) < (parseFloat(veh.mi) || 0)) {
       showToast(t.csOdometerBehind.replace("{n}", (veh.mi || 0).toLocaleString()), "warning");
       return;
     }
@@ -134,7 +161,7 @@ export default function CompleteServiceModal({
       });
       onClose();
     } catch (err) {
-      showToast(`${t.csFailed} ${err.message}`, "error");
+      showToast(`${editing ? t.csEditFailed : t.csFailed} ${err.message}`, "error");
     } finally {
       setSubmitting(false);
     }
@@ -144,13 +171,14 @@ export default function CompleteServiceModal({
     <Modal
       title={
         <Row gap={3}>
-          <CheckCircle2 size={17} aria-hidden="true" /> {t.csTitlePrefix} {req.vname}
+          <CheckCircle2 size={17} aria-hidden="true" />{" "}
+          {editing ? t.csEditTitlePrefix : t.csTitlePrefix} {req.vname}
         </Row>
       }
       onClose={onClose}
     >
       <Stack gap={4}>
-        {req.wh_notes && (
+        {!editing && req.wh_notes && (
           <Card
             variant="flat"
             pad="none"
@@ -165,7 +193,7 @@ export default function CompleteServiceModal({
             <strong>{t.csSchedulingNotes}</strong> {req.wh_notes}
           </Card>
         )}
-        {req.replacement_vehicle_id && (
+        {!editing && req.replacement_vehicle_id && (
           <Card
             variant="flat"
             pad="none"
@@ -242,7 +270,9 @@ export default function CompleteServiceModal({
         {veh && veh.type === "truck" && (
           <Fld
             label={t.csOdometer}
-            hint={t.csOdometerHint.replace("{n}", (veh.mi || 0).toLocaleString())}
+            hint={
+              editing ? undefined : t.csOdometerHint.replace("{n}", (veh.mi || 0).toLocaleString())
+            }
           >
             <Inp
               type="number"
@@ -261,29 +291,31 @@ export default function CompleteServiceModal({
           />
         </Fld>
 
-        <Fld
-          label={t.osDriver}
-          hint={
-            currentDriver
-              ? t.csDriverAssigned.replace("{name}", currentDriver.name || currentDriver.email)
-              : t.csDriverNone
-          }
-        >
-          <Sel
-            value={form.driverChoice}
-            onChange={(e) => setForm({ ...form, driverChoice: e.target.value })}
+        {!editing && (
+          <Fld
+            label={t.osDriver}
+            hint={
+              currentDriver
+                ? t.csDriverAssigned.replace("{name}", currentDriver.name || currentDriver.email)
+                : t.csDriverNone
+            }
           >
-            <option value="unchanged">{t.csNoChange}</option>
-            <option value="clear">{t.csRemoveDriver}</option>
-            {users
-              .filter((u) => u.active !== false)
-              .map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name || u.email}
-                </option>
-              ))}
-          </Sel>
-        </Fld>
+            <Sel
+              value={form.driverChoice}
+              onChange={(e) => setForm({ ...form, driverChoice: e.target.value })}
+            >
+              <option value="unchanged">{t.csNoChange}</option>
+              <option value="clear">{t.csRemoveDriver}</option>
+              {users
+                .filter((u) => u.active !== false)
+                .map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name || u.email}
+                  </option>
+                ))}
+            </Sel>
+          </Fld>
+        )}
 
         <Row gap={4} style={{ marginTop: 4 }}>
           <Btn
@@ -301,10 +333,15 @@ export default function CompleteServiceModal({
             disabled={submitting}
           >
             {submitting ? (
-              t.csCompleting
+              editing ? (
+                t.csSaving
+              ) : (
+                t.csCompleting
+              )
             ) : (
               <>
-                <CheckCircle2 size={14} aria-hidden="true" /> {t.csComplete}
+                <CheckCircle2 size={14} aria-hidden="true" />{" "}
+                {editing ? t.csSaveChanges : t.csComplete}
               </>
             )}
           </Btn>

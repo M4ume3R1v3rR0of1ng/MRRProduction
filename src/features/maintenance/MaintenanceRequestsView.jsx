@@ -14,6 +14,7 @@ import {
   Trash2,
   History,
   KeyRound,
+  Pencil,
 } from "lucide-react";
 import { supabase, updateRowStrict } from "@/shared/utils/supabase";
 import { C } from "@/shared/utils/helpers";
@@ -104,6 +105,7 @@ export default function MaintenanceRequestsView({
   // The ticket "Complete Service" was opened against. Separate from `sel` so the
   // review modal underneath stays mounted with its own state while this one is open.
   const [completeServiceReq, setCompleteServiceReq] = useState(null);
+  const [editServiceReq, setEditServiceReq] = useState(null);
 
   // The ticket we are lending a spare against. Same reasoning as above, and it is
   // also what lets `updateStatus` hand straight off to the loaner picker the moment
@@ -514,6 +516,75 @@ export default function MaintenanceRequestsView({
     setSel(null);
     setForm({});
     showToast(t.maintStatusUpdated, "success");
+  };
+
+  // Correct a ticket that is already closed: the ticket, its PDF and the truck's
+  // service-log entry are rewritten together by one RPC (supabase/71). No email —
+  // the requester was already told it is done; this only fixes the record.
+  const editService = async (req, details) => {
+    const { data, error } = await supabase.rpc("edit_maintenance_service", {
+      p_request_id: req.id,
+      p_service_type: details.serviceType,
+      p_service_date: details.serviceDate,
+      p_performed_by: details.performedBy,
+      p_notes: details.notes,
+      p_cost: details.cost,
+      p_mileage: details.mileage,
+      p_shop_id: details.shopId || null,
+    });
+    if (error) throw error;
+
+    setReqs((p) =>
+      p.map((r) =>
+        r.id === req.id
+          ? {
+              ...r,
+              service_type: details.serviceType,
+              service_date: details.serviceDate,
+              performed_by: details.performedBy,
+              cost: details.cost,
+              mileage: details.mileage,
+              wh_notes: details.notes,
+              shop_id: details.shopId || null,
+            }
+          : r,
+      ),
+    );
+
+    if (data?.log_updated) {
+      const { data: freshVehs } = await supabase
+        .from("vehicles")
+        .select("*")
+        .eq("company_id", user.companyId)
+        .eq("id", req.vid);
+      if (freshVehs?.length) {
+        setVehs((p) => p.map((v) => freshVehs.find((f) => f.id === v.id) || v));
+      }
+    }
+
+    await logAction(
+      user.id,
+      user.email,
+      "FLEET_MAINTENANCE",
+      `Edited completed service for "${req.vname}": ${details.serviceType}${details.cost ? ` ($${details.cost})` : ""}`,
+      {
+        ticket_id: req.id,
+        vehicle_id: req.vid,
+        before: {
+          service_type: req.service_type,
+          service_date: req.service_date,
+          performed_by: req.performed_by,
+          cost: req.cost,
+          mileage: req.mileage,
+          wh_notes: req.wh_notes,
+          shop_id: req.shop_id,
+        },
+        after: details,
+      },
+      "maintenance",
+    );
+
+    showToast(data?.log_updated ? t.csEditSaved : t.csEditLogNotFound, "success");
   };
 
   const downloadServiceReport = (req) => {
@@ -1125,9 +1196,23 @@ export default function MaintenanceRequestsView({
                   <Text as="strong" color={C.pasture}>
                     {t.maintRequestClosed}
                   </Text>
-                  <Btn v="ghost" sz="sm" onClick={() => downloadServiceReport(sel)}>
-                    <FileText size={13} aria-hidden="true" /> {t.maintDownloadPdf}
-                  </Btn>
+                  <Row gap={1}>
+                    {perms.maint_manage && (
+                      <Btn
+                        v="ghost"
+                        sz="sm"
+                        onClick={() => {
+                          setEditServiceReq(sel);
+                          setSel(null);
+                        }}
+                      >
+                        <Pencil size={13} aria-hidden="true" /> {t.maintEditService}
+                      </Btn>
+                    )}
+                    <Btn v="ghost" sz="sm" onClick={() => downloadServiceReport(sel)}>
+                      <FileText size={13} aria-hidden="true" /> {t.maintDownloadPdf}
+                    </Btn>
+                  </Row>
                 </Row>
                 {sel.wh_notes && (
                   <TranslatableText
@@ -1159,6 +1244,20 @@ export default function MaintenanceRequestsView({
           user={activeUser}
           onClose={() => setCompleteServiceReq(null)}
           onSubmit={(details) => completeService(completeServiceReq, details)}
+        />
+      )}
+
+      {editServiceReq && (
+        <CompleteServiceModal
+          mode="edit"
+          lang={lang}
+          req={editServiceReq}
+          vehs={vehs}
+          users={users}
+          shops={shops}
+          user={activeUser}
+          onClose={() => setEditServiceReq(null)}
+          onSubmit={(details) => editService(editServiceReq, details)}
         />
       )}
 

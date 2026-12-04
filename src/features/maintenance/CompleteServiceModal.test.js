@@ -7,7 +7,7 @@
 import { describe, it, expect } from "vitest";
 import { createElement as h } from "react";
 import { renderToString } from "react-dom/server";
-import CompleteServiceModal, { guessServiceType } from "./CompleteServiceModal.jsx";
+import CompleteServiceModal, { guessServiceType, savedForm } from "./CompleteServiceModal.jsx";
 import { NotificationProvider } from "@/shared/context/NotificationContext";
 
 const vehs = [
@@ -70,5 +70,56 @@ describe("guessServiceType", () => {
   it("falls back to blank on empty or missing input", () => {
     expect(guessServiceType("")).toBe("");
     expect(guessServiceType(undefined)).toBe("");
+  });
+});
+
+describe("edit mode", () => {
+  const done = {
+    id: "r2",
+    vid: "v1",
+    vname: "Truck 3 (ABC-1234)",
+    type: "Brake Service",
+    status: "completed",
+    service_type: "Oil Change",
+    service_date: "2026-11-30",
+    performed_by: "Jim Schmidt Ford",
+    shop_id: "s1",
+    cost: 89.5,
+    mileage: 120400,
+    wh_notes: "Replaced filter",
+  };
+
+  it("savedForm starts from what was saved", () => {
+    expect(savedForm(done)).toEqual({
+      serviceType: "Oil Change",
+      serviceDate: "2026-11-30",
+      shopId: "s1",
+      performedBy: "Jim Schmidt Ford",
+      mileage: "120400",
+      cost: "89.5",
+      notes: "Replaced filter",
+      driverChoice: "unchanged",
+    });
+  });
+
+  it("savedForm leaves blanks blank on a ticket closed before the details existed", () => {
+    const f = savedForm({ type: "Weird Noise", cost: null, mileage: null });
+    expect(f.cost).toBe("");
+    expect(f.mileage).toBe("");
+    expect(f.serviceType).toBe("");
+  });
+
+  it("renders Save Changes and hides the driver question", () => {
+    const html = render(CompleteServiceModal, {
+      req: done,
+      vehs,
+      users: [{ id: "u9", name: "Driver Dan" }],
+      mode: "edit",
+      onSubmit: () => {},
+    });
+    expect(html).toContain("Edit Service");
+    expect(html).toContain("Save Changes");
+    expect(html).toContain("Replaced filter");
+    expect(html).not.toContain("Driver Dan");
   });
 });
