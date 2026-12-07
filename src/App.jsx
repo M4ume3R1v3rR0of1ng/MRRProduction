@@ -1,5 +1,5 @@
 // src/App.jsx
-import { lazy, Suspense, useState, useEffect, useMemo } from "react";
+import { lazy, Suspense, useState, useEffect, useMemo, useRef } from "react";
 import {
   Routes,
   Route,
@@ -176,6 +176,31 @@ export default function App() {
   const [collapsed, setCollapsed] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  // The bottom banner stack (visiting a company, previewing a role) takes real space:
+  // its height is published as --bottom-banner-h and the shell, the phone menu and the
+  // A.N.V.I.L. button all end above it, instead of the banner drawing over the menu's
+  // footer and the last rows of every page. While a banner is up it is the thing that
+  // clears the iOS home indicator, so --shell-safe-bottom drops to 0 for the rest.
+  const bannerStackRef = useRef(null);
+  useEffect(() => {
+    const el = bannerStackRef.current;
+    const root = document.documentElement;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const publish = () => {
+      const h = Math.ceil(el.getBoundingClientRect().height);
+      root.style.setProperty("--bottom-banner-h", `${h}px`);
+      if (h > 0) root.style.setProperty("--shell-safe-bottom", "0px");
+      else root.style.removeProperty("--shell-safe-bottom");
+    };
+    const ro = new ResizeObserver(publish);
+    ro.observe(el);
+    publish();
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty("--bottom-banner-h");
+      root.style.removeProperty("--shell-safe-bottom");
+    };
+  }, []);
   const [inventorySearchQuery, setInventorySearchQuery] = useState("");
   // Deep-link from OmniSearch (which record the destination view should open)
   // and the "just moved down the pipeline" highlight both live in the query
@@ -701,7 +726,10 @@ export default function App() {
           // it, and inset: 0 is the real visible screen, which 100vh is not once
           // mobile Safari's toolbars come and go.
           position: "fixed",
-          inset: 0,
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: "var(--bottom-banner-h, 0px)",
           background: C.bg,
           fontFamily: "var(--font-sans)",
           overflow: "hidden",
@@ -721,7 +749,11 @@ export default function App() {
             decides who pads for the iOS home indicator — only the bottom-most
             one has anything down there to clear. Insert a new banner and set
             the flag on whatever it displaces. */}
-        <Stack gap={0} style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 900 }}>
+        <Stack
+          ref={bannerStackRef}
+          gap={0}
+          style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 900 }}
+        >
           {/* Renders nothing unless the platform owner is inside a tenant they are
               not a member of. See components/VisitingBanner. */}
           <VisitingBanner
@@ -813,8 +845,9 @@ export default function App() {
             position: isMobile ? "fixed" : "relative",
             top: isMobile ? "var(--chrome-total)" : 0,
             left: 0,
-            height: isMobile ? "calc(100vh - var(--chrome-total))" : "100vh",
-            paddingBottom: isMobile ? "var(--safe-bottom)" : 0,
+            bottom: isMobile ? "var(--bottom-banner-h, 0px)" : undefined,
+            height: isMobile ? "auto" : "100%",
+            paddingBottom: isMobile ? "var(--shell-safe-bottom, var(--safe-bottom))" : 0,
             boxSizing: "border-box",
             zIndex: 99,
             overflowY: "auto",
@@ -867,7 +900,7 @@ export default function App() {
             // band the height of the header (status bar included) under it.
             // Keeps the bottom of every view clear of the home indicator on an
             // installed iOS app. 0px everywhere else.
-            paddingBottom: isMobile ? "var(--safe-bottom)" : 0,
+            paddingBottom: isMobile ? "var(--shell-safe-bottom, var(--safe-bottom))" : 0,
             boxSizing: "border-box",
             overflow: "hidden",
           }}

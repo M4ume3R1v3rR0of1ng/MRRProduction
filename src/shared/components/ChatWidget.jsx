@@ -505,7 +505,9 @@ export default function ChatWidget({ user, lang = "en", context = null, perms = 
     <div
       style={{
         position: "fixed",
-        bottom: "calc(var(--space-8) + var(--safe-bottom))",
+        // Sits above the visiting / role-preview banner when one is up (see App.jsx).
+        bottom:
+          "calc(var(--space-8) + var(--shell-safe-bottom, var(--safe-bottom)) + var(--bottom-banner-h, 0px))",
         right: "calc(var(--space-8) + var(--safe-right))",
         zIndex: 2000,
       }}
