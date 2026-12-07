@@ -298,6 +298,8 @@ export default function InventoryView({
           user={user}
           perms={perms}
           lang={lang}
+          fetchLiveBatches={fetchLiveBatches}
+          onAdjusted={patchBatches}
         />
       ) : (
         <>

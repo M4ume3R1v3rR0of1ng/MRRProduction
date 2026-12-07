@@ -370,6 +370,7 @@ export default function AuditLogView({ perms, inv = [], users = [], companyId, l
                   const tag = {
                     shortfall: [t.alTagShort, C.rd],
                     adjustment: [t.alTagAdjust, C.am],
+                    count: [t.alTagCount, C.am],
                     return: [t.alTagReturn, C.am],
                     "price-only": [t.alTagPrice, C.sub],
                   }[r.kind];

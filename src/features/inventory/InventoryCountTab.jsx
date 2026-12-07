@@ -13,7 +13,9 @@
 import { useState, useEffect, useMemo } from "react";
 import { RefreshCw, Calculator, Lock, ClipboardList, AlertTriangle, Download } from "lucide-react";
 import { supabase, updateRowStrict } from "@/shared/utils/supabase";
-import { C, fm } from "@/shared/utils/helpers";
+import { C, fm, tot, newestPrice } from "@/shared/utils/helpers";
+import { displayNameOf } from "@/shared/utils/people";
+import { applyStockCorrection } from "./AdjustStockModal";
 import { resolvePersonName } from "@/shared/utils/people";
 import { downloadCSV } from "@/shared/utils/csvExport";
 import {
@@ -43,6 +45,8 @@ import {
   previousClosedCount,
   countWindow,
   cadenceOf,
+  countCorrections,
+  COUNT_REF_PREFIX,
   CADENCES,
   MONTHLY,
   WEEKLY,
@@ -70,6 +74,8 @@ export default function InventoryCountTab({
   user,
   perms,
   lang = "en",
+  fetchLiveBatches,
+  onAdjusted,
 }) {
   const t = translations[lang] || translations.en;
   const { showToast } = useNotify();
@@ -378,9 +384,45 @@ export default function InventoryCountTab({
         "inventory",
       );
 
+      // The count is frozen first, so the lost/extra record exists even if a
+      // stock write below fails. Then Inventory is moved to what was counted,
+      // item by item, as a change applied to LIVE stock (see countCorrections).
+      const failed = [];
+      const label = `${COUNT_REF_PREFIX} — ${periodLabel(period)}`;
+      for (const { iid, delta } of countCorrections(frozen)) {
+        const line = frozen.find((l) => l.iid === iid);
+        try {
+          const live = await fetchLiveBatches(iid);
+          const before = tot({ batches: live });
+          const after = Math.max(0, Math.round((before + delta) * 10000) / 10000);
+          const updated = applyStockCorrection(live, after, {
+            byUserId: user?.id,
+            byName: displayNameOf(user),
+            refLabel: label,
+            fallbackPrice: newestPrice(inv.find((i) => i.id === iid)),
+          });
+          const { error } = await updateRowStrict("inventory", iid, { batches: updated });
+          if (error) throw error;
+          onAdjusted?.(iid, updated);
+          await logAction(
+            user?.id ?? null,
+            user?.email ?? null,
+            "INV_MUTATION",
+            `${label}: set "${line?.name}" from ${before} to ${after} ${line?.unit || ""} (${delta > 0 ? "+" : ""}${delta} ${delta < 0 ? "lost" : "extra"}).`,
+            { item_id: iid, previous_total: before, new_total: after, delta, period },
+            "inventory",
+          );
+        } catch (err) {
+          console.error(`Count could not update stock for ${iid}:`, err);
+          failed.push(line?.name || iid);
+        }
+      }
+
       setDraft({});
       setDirty(false);
-      showToast(t.cntClosed, "success");
+      if (failed.length)
+        showToast(t.cntStockApplyFail.replace("{items}", failed.join(", ")), "error");
+      else showToast(t.cntClosed, "success");
     } catch (err) {
       console.error("Failed to close the count:", err);
       showToast(`${t.cntCloseFail} ${err.message}`, "error");

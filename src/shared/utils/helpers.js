@@ -359,6 +359,9 @@ export const batchKind = (b) => {
   if (!b) return "receipt";
   if (b.short || b.by === "system") return "shortfall";
   if (String(b.ref || "").startsWith("Manual Adjustment")) return "adjustment";
+  // Written when an inventory count closes and stock is set to what was counted.
+  // Not a delivery: the next count opens from that counted number already.
+  if (String(b.ref || "").startsWith("Inventory Count")) return "count";
   if (!String(b.id || "").startsWith("b_")) return "return";
   return (parseFloat(b.qty) || 0) === 0 ? "price-only" : "receipt";
 };

@@ -489,6 +489,97 @@ export function summarizeCount(lines) {
   };
 }
 
+// The label on the stock change a closed count writes. batchKind reads it back as
+// "count", which movementByItem skips: the next sheet opens from the counted
+// number, so reading the change as a delivery would count it twice.
+export const COUNT_REF_PREFIX = "Inventory Count";
+
+// What closing a count does to the Inventory tab: every counted line that differs
+// from it moves by its variance, so stock lands on what was counted. Applied to
+// LIVE stock as a change rather than written as an absolute number, so a pull made
+// on another device since the sheet loaded is not undone.
+export function countCorrections(lines) {
+  return (lines || [])
+    .filter((l) => l && l.counted != null && l.variance != null && l.variance !== 0)
+    .map((l) => ({ iid: l.iid, delta: l.variance }));
+}
+
+// Material lost and extra across closed counts, for Reports.
+//
+// Per count: units and value lost (counted below Inventory) and extra (counted
+// above it), and the net. Per item, across every closed count: the same, ranked
+// by value lost, so the items that keep disappearing come first. Valued at the
+// price frozen on each line when the count closed.
+export function bleedReport(counts) {
+  const closed = (counts || []).filter((c) => c && c.status === "closed");
+  const periods = [];
+  const items = new Map();
+  const totals = { lostUnits: 0, lostValue: 0, extraUnits: 0, extraValue: 0, counts: 0 };
+
+  for (const c of closed) {
+    const p = { period: c.period, lostUnits: 0, lostValue: 0, extraUnits: 0, extraValue: 0 };
+    let itemsCounted = 0;
+    for (const l of c.lines || []) {
+      if (!l || l.counted == null || l.variance == null) continue;
+      itemsCounted += 1;
+      const v = parseFloat(l.variance) || 0;
+      const value = v * (parseFloat(l.price) || 0);
+      const it = items.get(l.iid) || {
+        iid: l.iid,
+        name: l.name,
+        unit: l.unit || "",
+        lostUnits: 0,
+        lostValue: 0,
+        extraUnits: 0,
+        extraValue: 0,
+      };
+      if (v < 0) {
+        p.lostUnits -= v;
+        p.lostValue -= value;
+        it.lostUnits -= v;
+        it.lostValue -= value;
+      } else if (v > 0) {
+        p.extraUnits += v;
+        p.extraValue += value;
+        it.extraUnits += v;
+        it.extraValue += value;
+      }
+      items.set(l.iid, it);
+    }
+    for (const k of ["lostUnits", "lostValue", "extraUnits", "extraValue"]) {
+      p[k] = round(p[k]);
+      totals[k] += p[k];
+    }
+    p.netValue = round(p.extraValue - p.lostValue);
+    p.itemsCounted = itemsCounted;
+    totals.counts += 1;
+    periods.push(p);
+  }
+
+  for (const k of ["lostUnits", "lostValue", "extraUnits", "extraValue"])
+    totals[k] = round(totals[k]);
+  totals.netValue = round(totals.extraValue - totals.lostValue);
+
+  return {
+    // Newest first, by the day each period starts (see bleedTrend for why not by name).
+    periods: periods.sort((a, b) =>
+      String(periodStart(b.period)).localeCompare(String(periodStart(a.period))),
+    ),
+    items: [...items.values()]
+      .filter((i) => i.lostUnits || i.extraUnits)
+      .map((i) => ({
+        ...i,
+        lostUnits: round(i.lostUnits),
+        lostValue: round(i.lostValue),
+        extraUnits: round(i.extraUnits),
+        extraValue: round(i.extraValue),
+        netValue: round(i.extraValue - i.lostValue),
+      }))
+      .sort((a, b) => b.lostValue - a.lostValue || b.lostUnits - a.lostUnits),
+    totals,
+  };
+}
+
 // Items whose variance is worth chasing, worst first. A tolerance keeps rounding
 // on bulk goods (nails by the pound) out of a list meant to be acted on.
 export function flaggedLines(lines, { tolerancePct = 2, minUnits = 1 } = {}) {

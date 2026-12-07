@@ -40,7 +40,7 @@ import { useNotify } from "@/shared/context/NotificationContext";
 export const applyStockCorrection = (
   liveBatches,
   newQty,
-  { byUserId, byName = null, reasonSuffix = "", fallbackPrice = 0 } = {},
+  { byUserId, byName = null, reasonSuffix = "", fallbackPrice = 0, refLabel = null } = {},
 ) => {
   const batches = [...(liveBatches || [])];
   const current = tot({ batches });
@@ -58,7 +58,8 @@ export const applyStockCorrection = (
         // See utils/people: an id alone cannot survive the person being removed.
         byName: byName || null,
         rem: delta,
-        ref: `Manual Adjustment${reasonSuffix}`,
+        // A closed inventory count passes its own label (see batchKind "count").
+        ref: refLabel || `Manual Adjustment${reasonSuffix}`,
       },
     ];
   }

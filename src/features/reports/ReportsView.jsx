@@ -1,5 +1,5 @@
 // src/features/reports/ReportsView.jsx
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { TrendingUp, Factory, Truck, Lock, AlertTriangle, Trash2, Download } from "lucide-react";
 import { supabase, updateRowStrict } from "@/shared/utils/supabase";
 import { C, fm, tot, newestPrice, todayLocal } from "@/shared/utils/helpers";
@@ -43,6 +43,7 @@ import {
 // Shared with the pull-time dialog in PullInventoryView, deliberately: one
 // definition of "over plan", or the warehouse and this screen disagree.
 import { jobsNeedingPullReview } from "@/features/jobs/pullReview";
+import { bleedReport, periodLabel } from "@/features/inventory/inventoryCounts";
 
 // ── TREND COMPONENT 1: JOB PROFITABILITY ──
 //
@@ -538,6 +539,182 @@ function PullReviewReport({ jobs, jSC, t }) {
             </tbody>
           </Table>
         </>
+      )}
+    </Card>
+  );
+}
+
+// ── MATERIAL LOST & EXTRA, FROM CLOSED INVENTORY COUNTS ──
+//
+// Every closed count froze, per item, what was counted against what Inventory
+// said. Below Inventory is material that left without a record; above it is
+// material that came in without one. See bleedReport in inventoryCounts.
+function MaterialBleedReport({ t }) {
+  const [counts, setCounts] = useState(null);
+  const [loadError, setLoadError] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { data, error } = await supabase
+        .from("inventory_counts")
+        .select("period, status, lines")
+        .eq("status", "closed");
+      if (cancelled) return;
+      if (error) setLoadError(error.message);
+      else setCounts(data || []);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const report = useMemo(() => bleedReport(counts || []), [counts]);
+
+  const exportCsv = () => {
+    downloadCSV(
+      `material-lost-extra-${todayLocal()}.csv`,
+      ["Item", "Unit", "Lost units", "Lost value", "Extra units", "Extra value", "Net value"],
+      report.items.map((i) => [
+        i.name,
+        i.unit,
+        i.lostUnits,
+        i.lostValue.toFixed(2),
+        i.extraUnits,
+        i.extraValue.toFixed(2),
+        i.netValue.toFixed(2),
+      ]),
+    );
+  };
+
+  const net = (v) => (
+    <Text as="td" weight="bold" color={v < 0 ? C.rd : v > 0 ? C.gr : C.sub}>
+      {v > 0 ? "+" : ""}
+      {fm(v)}
+    </Text>
+  );
+
+  return (
+    <Card variant="raised" pad={8} style={{ marginBottom: 20 }}>
+      <Row gap={4} justify="space-between" wrap style={{ marginBottom: 8 }}>
+        <Text as="h2" size="lg" weight="extrabold" color={C.navy} style={{ margin: 0 }}>
+          {t.rptBleedTitle}
+        </Text>
+        {report.items.length > 0 && (
+          <Btn v="green" sz="sm" onClick={exportCsv}>
+            <Download size={13} aria-hidden="true" /> CSV
+          </Btn>
+        )}
+      </Row>
+      <Muted size="sm" style={{ marginBottom: 16 }}>
+        {t.rptBleedSub}
+      </Muted>
+
+      {loadError ? (
+        <Callout tone="danger">
+          {t.rptBleedLoadFail} {loadError}
+        </Callout>
+      ) : counts === null ? (
+        <SkeletonTable rows={3} />
+      ) : report.periods.length === 0 ? (
+        <Muted>{t.rptBleedEmpty}</Muted>
+      ) : (
+        <Stack gap={5}>
+          <Row gap={5} align="stretch" wrap>
+            <StatTile
+              variant="borderLeft"
+              color={C.rd}
+              value={fm(report.totals.lostValue)}
+              label={`${t.rptBleedLost} (${report.totals.lostUnits})`}
+            />
+            <StatTile
+              variant="borderLeft"
+              color={C.gr}
+              value={fm(report.totals.extraValue)}
+              label={`${t.rptBleedExtra} (${report.totals.extraUnits})`}
+            />
+            <StatTile
+              variant="borderLeft"
+              color={report.totals.netValue < 0 ? C.rd : C.gr}
+              value={fm(report.totals.netValue)}
+              label={t.rptBleedNet}
+            />
+            <StatTile
+              variant="borderLeft"
+              color={C.blue}
+              value={report.totals.counts}
+              label={t.rptBleedCounts}
+            />
+          </Row>
+
+          <Table pad="md" maxHeight={320}>
+            <thead className="mrr-thead-sticky">
+              <tr>
+                {[
+                  t.rptBleedColCount,
+                  t.rptBleedColItems,
+                  t.rptBleedLost,
+                  t.rptBleedExtra,
+                  t.rptBleedNet,
+                ].map((h) => (
+                  <th key={h}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {report.periods.map((p) => (
+                <tr key={p.period}>
+                  <Text as="td" weight="bold" color={C.navy}>
+                    {periodLabel(p.period)}
+                  </Text>
+                  <td>{p.itemsCounted}</td>
+                  <Text as="td" color={C.rd}>
+                    {p.lostUnits} · {fm(p.lostValue)}
+                  </Text>
+                  <Text as="td" color={C.gr}>
+                    {p.extraUnits} · {fm(p.extraValue)}
+                  </Text>
+                  {net(p.netValue)}
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+
+          {report.items.length > 0 && (
+            <>
+              <Text as="h3" size="md" weight="extrabold" color={C.navy} style={{ margin: 0 }}>
+                {t.rptBleedItemsTitle}
+              </Text>
+              <Table pad="md" maxHeight={420}>
+                <thead className="mrr-thead-sticky">
+                  <tr>
+                    {[t.rptBleedColItem, t.rptBleedLost, t.rptBleedExtra, t.rptBleedNet].map(
+                      (h) => (
+                        <th key={h}>{h}</th>
+                      ),
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.items.map((i) => (
+                    <tr key={i.iid}>
+                      <Text as="td" weight="bold" color={C.navy}>
+                        {i.name}
+                      </Text>
+                      <Text as="td" color={i.lostUnits ? C.rd : C.sub}>
+                        {i.lostUnits} {i.unit} · {fm(i.lostValue)}
+                      </Text>
+                      <Text as="td" color={i.extraUnits ? C.gr : C.sub}>
+                        {i.extraUnits} {i.unit} · {fm(i.extraValue)}
+                      </Text>
+                      {net(i.netValue)}
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            </>
+          )}
+        </Stack>
       )}
     </Card>
   );
@@ -1345,7 +1522,10 @@ export default function Reports({
           </>
         )}
         {activeTab === "Inventory" && perms.inv_pricing_view && (
-          <InventoryCostTrendsReport inv={inv} t={t} />
+          <>
+            <MaterialBleedReport t={t} />
+            <InventoryCostTrendsReport inv={inv} t={t} />
+          </>
         )}
         {activeTab === "Fleet" && perms.inv_pricing_view && (
           <FleetCostTrendsReport vehs={vehs} reqs={reqs} t={t} companyId={user?.companyId} />
