@@ -193,16 +193,35 @@ describe("buildCountLines — expected on hand", () => {
     expect(line.expected).toBe(10);
   });
 
-  it("prefers last period's counted number over the book", () => {
+  it("expects what the Inventory tab shows, and puts the gap from the last count in corrections", () => {
     const inv = [item("i1", "Vent", [{ ...receipt("2026-01-05", 20, 10), rem: 10 }])];
     const [line] = buildCountLines(inv, jobs, "2026-01", {
       previousLines: [{ iid: "i1", counted: 4 }],
     });
-    // A count is a fact, the book is a claim. Opening 4 + 20 in - 10 used = 14
-    // expected, against 10 actually on the shelf. That 4-unit gap is the point.
+    // Last count 4 + 20 in - 10 used = 14, but the Inventory tab says 10. Expected
+    // is the Inventory tab; the other 4 show up as corrections made by hand.
     expect(line.openingSource).toBe("counted");
     expect(line.opening).toBe(4);
-    expect(line.expected).toBe(14);
+    expect(line.expected).toBe(10);
+    expect(line.corrections).toBe(-4);
+  });
+
+  it("matches a count that agrees with a stock level corrected down by hand", () => {
+    // Sam's 3M tape: the last count said 40, 30 came in, 20 went out on jobs, and
+    // Adjust Stock then took Inventory down to 34. A lowered stock leaves no batch
+    // row, so the old sheet expected 50 and called 16 rolls lost. Counting the 34
+    // that Inventory shows is no loss at all.
+    const tape = item("t", "3M Tape", [{ ...receipt("2026-01-05", 30, 10), rem: 34 }]);
+    const tapeJobs = [
+      { id: "j", status: "completed", items: [{ iid: "t", pulled: 20, pulledAt: "2026-01-10" }] },
+    ];
+    const [line] = buildCountLines([tape], tapeJobs, "2026-01", {
+      previousLines: [{ iid: "t", counted: 40 }],
+      entries: { t: { counted: 34 } },
+    });
+    expect(line.expected).toBe(34);
+    expect(line.corrections).toBe(-16); // 40 + 30 - 20 = 50, hand-corrected to 34
+    expect(line.variance).toBe(0);
   });
 
   it("leaves an uncounted line null rather than zero", () => {

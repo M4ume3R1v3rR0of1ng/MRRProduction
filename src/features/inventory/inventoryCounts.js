@@ -356,11 +356,13 @@ const round = (n) => Math.round((n + Number.EPSILON) * 10000) / 10000;
 
 // Build the count sheet for one period.
 //
-//   opening   last period's COUNTED number when there is one, because a count is a
-//             fact and the book is only a claim. With no prior count, roll today's
-//             book balance backwards through this period's movements.
-//   expected  opening + received + adjusted - used
-//   variance  counted - expected. Negative means material left without a record.
+//   opening      last closed count's COUNTED number when there is one. With no
+//                prior count, today's stock rolled backwards through the movements.
+//   expected     what the Inventory tab shows (the item's batch balance).
+//   corrections  expected − (opening + received + adjusted − used): changes the
+//                movement cannot explain, such as stock lowered by hand.
+//   variance     counted − expected. Negative means the shelf holds less than
+//                Inventory says.
 //
 // `entries` is what people have typed so far, as { [iid]: { counted, at, by } }.
 // Lines with nothing typed carry counted: null, which is NOT the same as zero —
@@ -396,7 +398,18 @@ export function buildCountLines(
         ? prevCounted.get(item.id)
         : round(onHand - received - adjusted + used);
 
-      const expected = round(opening + received + adjusted - used);
+      // Expected is the Inventory tab, full stop. It already carries every
+      // receipt, job pull, return and Adjust Stock, in both directions. Rebuilding
+      // it from the last closed count plus movement could not see a stock level
+      // lowered by hand (Adjust Stock walks batches down and leaves no row), so a
+      // shelf that matched Inventory exactly read as rolls lost.
+      //
+      // The movement columns stay, as the story since the last count. Whatever
+      // they cannot explain — hand corrections, a count never applied to stock —
+      // is `corrections`, so the line still adds up on screen:
+      //   opening + received + adjusted − used + corrections = expected.
+      const expected = round(onHand);
+      const corrections = round(onHand - (opening + received + adjusted - used));
 
       const entry = entries?.[item.id];
       const counted =
@@ -422,6 +435,7 @@ export function buildCountLines(
         used: round(used),
         shortfall: round(shortfall),
         onHand: round(onHand),
+        corrections,
         expected,
         counted,
         variance: counted == null ? null : round(counted - expected),

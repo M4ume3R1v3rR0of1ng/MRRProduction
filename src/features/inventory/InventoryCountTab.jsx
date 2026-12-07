@@ -401,6 +401,7 @@ export default function InventoryCountTab({
       "Pulled",
       "Returned",
       "Net used",
+      "Other hand corrections",
       "Expected",
       "Counted",
       "Variance",
@@ -419,6 +420,7 @@ export default function InventoryCountTab({
       l.pulled,
       l.returned,
       l.used,
+      l.corrections ?? "",
       l.expected,
       l.counted ?? "",
       l.variance ?? "",
@@ -691,6 +693,7 @@ export default function InventoryCountTab({
               t.cntColOpening,
               t.cntColReceived,
               t.cntColUsed,
+              t.cntColCorrections,
               t.cntColExpected,
               t.cntColCounted,
               t.cntColVariance,
@@ -732,7 +735,6 @@ export default function InventoryCountTab({
                 </Text>
                 <Text as="td" color={C.gr} style={{ whiteSpace: "nowrap" }}>
                   +{l.received}
-                  {l.adjusted ? ` (${l.adjusted > 0 ? "+" : ""}${l.adjusted} adj)` : ""}
                 </Text>
                 {/* Net of returns, so it can be negative in a month where more
                       came back than went out. Rendering a bare "−" prefix would
@@ -740,6 +742,18 @@ export default function InventoryCountTab({
                 <Text as="td" color={C.am} style={{ whiteSpace: "nowrap" }}>
                   {l.used < 0 ? `+${Math.abs(l.used)}` : `−${l.used}`}
                 </Text>
+                {/* Every Adjust Stock since the last count, up or down, so
+                      opening + received − used + this = expected on screen. Closed
+                      sheets from before this column carry no `corrections`. */}
+                {(() => {
+                  const hand =
+                    Math.round(((l.adjusted || 0) + (l.corrections || 0)) * 10000) / 10000;
+                  return (
+                    <Text as="td" color={hand ? C.navy : C.sub} style={{ whiteSpace: "nowrap" }}>
+                      {hand > 0 ? `+${hand}` : hand < 0 ? `−${Math.abs(hand)}` : "0"}
+                    </Text>
+                  );
+                })()}
                 <Text as="td" weight="bold" color={C.navy} style={{ whiteSpace: "nowrap" }}>
                   {l.expected} {l.unit}
                 </Text>
@@ -783,7 +797,7 @@ export default function InventoryCountTab({
             <tr>
               <Text
                 as="td"
-                colSpan={canSeeMoney ? 8 : 7}
+                colSpan={canSeeMoney ? 9 : 8}
                 color={C.sub}
                 style={{ padding: 28, textAlign: "center", fontStyle: "italic" }}
               >

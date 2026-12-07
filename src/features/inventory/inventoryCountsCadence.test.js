@@ -339,14 +339,19 @@ describe("the reconciliation at weekly cadence", () => {
   });
 
   it("opens a week from the previous week's counted number", () => {
-    const item = { id: "i1", name: "Ridge vent", batches: [receipt("2026-10-05", 10)] };
+    const item = {
+      id: "i1",
+      name: "Ridge vent",
+      batches: [receipt("2026-09-01", 30), receipt("2026-10-05", 10)],
+    };
     const [line] = buildCountLines([item], [], "2026-W41", {
       previousLines: [{ iid: "i1", counted: 30 }],
       entries: { i1: { counted: 38 } },
     });
     expect(line.openingSource).toBe("counted");
     expect(line.opening).toBe(30);
-    expect(line.expected).toBe(40); // 30 opening + 10 received
+    expect(line.expected).toBe(40); // the Inventory tab: 30 opening + 10 received
+    expect(line.corrections).toBe(0);
     expect(line.variance).toBe(-2); // counted 38, so two units short
   });
 });
@@ -417,16 +422,19 @@ describe("a weekly count opened from an older monthly count", async () => {
     expect(countWindow("2026-W49", october)).toEqual({ start: "2026-11-01", end: "2026-12-06" });
   });
 
-  it("includes November's usage and receipts in expected", () => {
+  it("shows November's movement, and expects what Inventory holds now", () => {
     const [line] = buildCountLines(inv, jobs, "2026-W49", {
       previousLines: october.lines,
       window: countWindow("2026-W49", october),
-      entries: { a: { counted: 85 } },
+      entries: { a: { counted: 80 } },
     });
     expect(line.opening).toBe(100);
     expect(line.received).toBe(20);
     expect(line.used).toBe(35);
-    expect(line.expected).toBe(85);
+    // 100 + 20 - 35 = 85 by movement, but the batches hold 80: Inventory wins and
+    // the 5 shows as a correction, not as material lost.
+    expect(line.expected).toBe(80);
+    expect(line.corrections).toBe(-5);
     expect(line.variance).toBe(0);
   });
 

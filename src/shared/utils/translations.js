@@ -70,12 +70,12 @@ export const translations = {
     cntTileBleed: "Bleed rate",
     cntTileValue: "Value of losses",
     cntFormula:
-      "Expected = opening + received + adjustments − used on jobs. Variance = counted − expected. Bleed rate is net variance as a share of everything that passed through the yard this period, so a fast-moving item is not judged against the little left at month end. Only counted lines are included.",
+      "Expected = what the Inventory tab shows right now. The columns before it show how stock got there since the last count: opening + received − used on jobs ± hand corrections (Adjust Stock, either direction). Variance = counted − expected. Bleed rate is net variance as a share of everything that passed through the yard this period, so a fast-moving item is not judged against the little left at month end. Only counted lines are included.",
     cntOpenBanner: "This period is open. Numbers update as stock is received and pulled.",
     cntOpeningFromCount:
-      "Opening balances come from the {period} count, so received and used cover everything since it: {from} to {to}.",
+      "Expected is what the Inventory tab shows. Opening comes from the {period} count, and received, used and corrections cover everything since it: {from} to {to}.",
     cntOpeningFromBook:
-      "No previous count exists, so opening balances are rolled back from the current book. The first closed period is what makes later ones exact.",
+      "Expected is what the Inventory tab shows. No previous count exists, so opening balances are worked back from it.",
     cntClosedBanner: "{period} is closed.",
     cntClosedBannerBody:
       "These numbers are frozen because next month's opening balance is read from them.",
@@ -109,6 +109,7 @@ export const translations = {
     cntColOpening: "Opening",
     cntColReceived: "Received",
     cntColUsed: "Used on jobs",
+    cntColCorrections: "Hand corrections",
     cntColExpected: "Expected",
     cntColCounted: "Counted",
     cntColVariance: "Variance",
@@ -2103,13 +2104,13 @@ export const translations = {
     cntTileBleed: "Tasa de pérdida",
     cntTileValue: "Valor de las pérdidas",
     cntFormula:
-      "Esperado = inicial + recibido + ajustes − usado en trabajos. Variación = contado − esperado. La tasa de pérdida es la variación neta como parte de todo lo que pasó por el almacén en el período, para no juzgar un artículo de alta rotación contra lo poco que queda a fin de mes. Solo se incluyen las líneas contadas.",
+      "Esperado = lo que muestra ahora la pestaña de Inventario. Las columnas anteriores muestran cómo se llegó ahí desde el último conteo: inicial + recibido − usado en trabajos ± correcciones manuales (Ajustar stock, en cualquier dirección). Variación = contado − esperado. La tasa de pérdida es la variación neta como parte de todo lo que pasó por el almacén en el período, para no juzgar un artículo de alta rotación contra lo poco que queda a fin de mes. Solo se incluyen las líneas contadas.",
     cntOpenBanner:
       "Este período está abierto. Los números se actualizan conforme se recibe y se retira stock.",
     cntOpeningFromCount:
-      "Los saldos iniciales vienen del conteo de {period}, así que lo recibido y lo usado cubren todo desde entonces: del {from} al {to}.",
+      "Lo esperado es lo que muestra la pestaña de Inventario. El saldo inicial viene del conteo de {period}, y lo recibido, lo usado y las correcciones cubren todo desde entonces: del {from} al {to}.",
     cntOpeningFromBook:
-      "No existe un conteo anterior, así que los saldos iniciales se calculan hacia atrás desde el libro actual. El primer período cerrado es lo que hace exactos a los siguientes.",
+      "Lo esperado es lo que muestra la pestaña de Inventario. No existe un conteo anterior, así que los saldos iniciales se calculan hacia atrás desde ella.",
     cntClosedBanner: "{period} está cerrado.",
     cntClosedBannerBody:
       "Estos números están congelados porque el saldo inicial del mes siguiente se lee de ellos.",
@@ -2143,6 +2144,7 @@ export const translations = {
     cntColOpening: "Inicial",
     cntColReceived: "Recibido",
     cntColUsed: "Usado en trabajos",
+    cntColCorrections: "Correcciones manuales",
     cntColExpected: "Esperado",
     cntColCounted: "Contado",
     cntColVariance: "Variación",
