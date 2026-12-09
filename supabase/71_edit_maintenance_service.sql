@@ -36,6 +36,22 @@
 
 begin;
 
+-- A mileage as a number, whatever it was stored as: "120,400", " 120400 ", 120400.
+-- Null when there is no number in it, instead of failing the whole edit.
+create or replace function public.maint_num(v text)
+returns numeric
+language sql
+immutable
+set search_path = public, pg_temp
+as $$
+  select case
+           when regexp_replace(coalesce(v, ''), '[^0-9.]', '', 'g') ~ '^[0-9]+(\.[0-9]+)?$'
+             then regexp_replace(v, '[^0-9.]', '', 'g')::numeric
+         end
+$$;
+
+grant execute on function public.maint_num(text) to authenticated, service_role;
+
 create or replace function public.edit_maintenance_service(
   p_request_id    text,
   p_service_type  text,
@@ -59,6 +75,7 @@ declare
   hit        integer;
   entry      jsonb;
   new_sl     jsonb;
+  old_mi     numeric;
 begin
   if co is null then
     raise exception 'No active company for this session.' using errcode = '42501';
@@ -115,7 +132,7 @@ begin
     select max(ord)::integer into hit
     from jsonb_array_elements(veh.sl) with ordinality as x(e, ord)
     where coalesce(e ->> 'type', '') = coalesce(req.service_type, '')
-      and coalesce(e ->> 'dt', '')   = coalesce(req.service_date::text, '')
+      and left(coalesce(e ->> 'dt', ''), 10) = left(coalesce(req.service_date::text, ''), 10)
       and lower(btrim(coalesce(e ->> 'by', ''))) = lower(btrim(coalesce(req.performed_by, '')));
 
     if hit is not null then
@@ -128,7 +145,7 @@ begin
                       'by',    by_text,
                       'notes', coalesce(p_notes, ''),
                       'cost',  coalesce(p_cost, 0),
-                      'mi',    coalesce(p_mileage, (e ->> 'mi')::numeric, 0))
+                      'mi',    coalesce(p_mileage, public.maint_num(e ->> 'mi'), 0))
                  || case when p_shop_id is not null
                          then jsonb_build_object('shop_id', p_shop_id::text)
                          else '{}'::jsonb end
@@ -137,18 +154,27 @@ begin
         into new_sl
       from jsonb_array_elements(veh.sl) with ordinality as x(e, ord);
 
-      update public.vehicles
-         set sl   = new_sl,
-             mi   = case when p_mileage is not null and req.mileage is not null
-                              and veh.mi = req.mileage
-                         then p_mileage else veh.mi end,
-             lomi = case when p_mileage is not null and req.mileage is not null
-                              and veh.lomi = req.mileage and p_service_type = 'Oil Change'
-                         then p_mileage else veh.lomi end,
-             ldd  = case when p_service_type = 'Detail'
-                              and veh.ldd = req.service_date::text
-                         then p_service_date::text else veh.ldd end
-       where company_id = co and id = veh.id;
+      update public.vehicles set sl = new_sl where company_id = co and id = veh.id;
+
+      -- Column types are NOT assumed here. maintenance_requests.mileage predates
+      -- supabase/37 on some databases and is text there (the filing form writes what
+      -- was typed), while vehicles.mi is numeric: comparing them directly failed with
+      -- "operator does not exist: numeric = text". Everything is compared through
+      -- maint_num(), and each column is written in its own statement so Postgres's
+      -- assignment cast fits the value to whatever type the column really has.
+      old_mi := public.maint_num(req.mileage::text);
+      if p_mileage is not null and old_mi is not null then
+        if public.maint_num(veh.mi::text) = old_mi then
+          update public.vehicles set mi = p_mileage where company_id = co and id = veh.id;
+        end if;
+        if p_service_type = 'Oil Change' and public.maint_num(veh.lomi::text) = old_mi then
+          update public.vehicles set lomi = p_mileage where company_id = co and id = veh.id;
+        end if;
+      end if;
+      if p_service_type = 'Detail'
+         and left(coalesce(veh.ldd::text, ''), 10) = left(coalesce(req.service_date::text, ''), 10) then
+        update public.vehicles set ldd = p_service_date::text where company_id = co and id = veh.id;
+      end if;
 
       select e into entry
       from jsonb_array_elements(new_sl) with ordinality as x(e, ord)
