@@ -1387,7 +1387,7 @@ export default function BuildJobs({
             )}
             {perms.jobs_close && sel.status === "closed" && (
               <Btn v="ghost" sz="sm" onClick={() => reopenJob()}>
-                ↩ Reopen
+                <Undo2 size={13} aria-hidden="true" /> Reopen
               </Btn>
             )}
             {perms.jobs_build && sel.status === "draft" && (

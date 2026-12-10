@@ -991,12 +991,12 @@ export default function PullInventory({
           aria-label={t.pullSortAria}
           style={{ width: "auto" }}
         >
-          <option value="oldest">↕ {t.pullSortOldest}</option>
-          <option value="newest">↕ {t.pullSortNewest}</option>
-          <option value="name_az">↕ {t.pullSortNameAZ}</option>
-          <option value="name_za">↕ {t.pullSortNameZA}</option>
-          <option value="po">↕ {t.pullSortPO}</option>
-          <option value="status">↕ {t.status}</option>
+          <option value="oldest">{t.pullSortOldest}</option>
+          <option value="newest">{t.pullSortNewest}</option>
+          <option value="name_az">{t.pullSortNameAZ}</option>
+          <option value="name_za">{t.pullSortNameZA}</option>
+          <option value="po">{t.pullSortPO}</option>
+          <option value="status">{t.status}</option>
         </Sel>
       </SearchBar>
 

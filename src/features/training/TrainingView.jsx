@@ -25,6 +25,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   Clock,
+  Play,
 } from "lucide-react";
 import { C } from "@/shared/utils/helpers";
 import { translations } from "@/shared/utils/translations";
@@ -868,7 +869,7 @@ export default function TrainingView({
                         boxShadow: "0 10px 34px rgba(0,0,0,.42)",
                       }}
                     >
-                      ▶
+                      <Play size={26} fill="currentColor" aria-hidden="true" />
                     </span>
                     <Text
                       as="span"

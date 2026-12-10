@@ -19,6 +19,7 @@ import {
   AlertTriangle,
   Sparkles,
   Smartphone,
+  Undo2,
 } from "lucide-react";
 import { supabase, getAccessToken } from "@/shared/utils/supabase";
 import { C, HEX, compressImg } from "@/shared/utils/helpers";
@@ -584,7 +585,7 @@ export default function SettingsView({
                             onClick={() => handleResetRole(roleKey)}
                             style={{ marginTop: 3 }}
                           >
-                            ↩ Reset
+                            <Undo2 size={11} aria-hidden="true" style={{ verticalAlign: "-1px" }} /> Reset
                           </TextBtn>
                         </Stack>
                       );

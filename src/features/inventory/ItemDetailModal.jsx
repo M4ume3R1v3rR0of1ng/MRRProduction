@@ -7,7 +7,7 @@
 // shared `form` object before switching modals, so each one had to know the
 // exact field shape the destination dialog expected. They now just say which
 // dialog to open, and the dialog seeds itself.
-import { Pencil, Wrench, Trash2, AlertTriangle } from "lucide-react";
+import { Pencil, Wrench, Trash2, AlertTriangle, Play } from "lucide-react";
 import { C, fd, fm, tot, newestPrice } from "@/shared/utils/helpers";
 import { resolveBatchPerson } from "@/shared/utils/people";
 import {
@@ -150,7 +150,7 @@ export default function ItemDetailModal({
                 <Text size="sm" weight="bold" color={C.navy}>
                   {isActive && (
                     <Text as="span" color={C.blue}>
-                      ▶ {t.idActive} ·{" "}
+                      <Play size={10} fill="currentColor" aria-hidden="true" /> {t.idActive} ·{" "}
                     </Text>
                   )}
                   {fd(b.rcvd)}

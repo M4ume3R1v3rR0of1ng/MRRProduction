@@ -700,12 +700,12 @@ export default function MaintenanceRequestsView({
               aria-label={t.maintSortAria}
               style={{ width: "auto" }}
             >
-              <option value="newest">↕ {t.sortDateNewest}</option>
-              <option value="oldest">↕ {t.sortDateOldest}</option>
-              <option value="urgency">↕ {t.sortUrgencyHigh}</option>
-              <option value="vehicle_az">↕ {t.sortVehicleAZ}</option>
-              <option value="vehicle_za">↕ {t.sortVehicleZA}</option>
-              <option value="status">↕ {t.status}</option>
+              <option value="newest">{t.sortDateNewest}</option>
+              <option value="oldest">{t.sortDateOldest}</option>
+              <option value="urgency">{t.sortUrgencyHigh}</option>
+              <option value="vehicle_az">{t.sortVehicleAZ}</option>
+              <option value="vehicle_za">{t.sortVehicleZA}</option>
+              <option value="status">{t.status}</option>
             </Sel>
           </Row>
 
