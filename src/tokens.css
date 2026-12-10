@@ -981,3 +981,114 @@ button:disabled {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ── Phone layout (≤768px, the same breakpoint App.jsx switches at) ──────────
+   Three things, all so a phone shows more of the data and never scrolls sideways:
+
+   1. A denser scale. Type and the larger spacing steps come down a notch, so a
+      screen holds more rows. Form fields are untouched: the coarse-pointer rule
+      above keeps them at 16px so iOS does not zoom in on focus.
+   2. .sw-sticky-head pins a page's header (title, counts, its buttons) to the top
+      of the scrolling area while the data scrolls under it. The negative margins
+      match the scroller's 10px phone padding so the pinned band runs edge to edge
+      and nothing peeks out beside it. --inset is for a header that sits inside a
+      padded card, where those margins would overshoot.
+   3. .sw-stacked (set by useStackedTable on a table too wide for the screen) lays
+      each row out as a block of "LABEL   value" lines. .sw-fit-phone drops a
+      desktop min-width that would otherwise force a sideways scroll. */
+@media (max-width: 768px) {
+  :root {
+    --text-2xs: 9.5px;
+    --text-xs: 10.5px;
+    --text-sm: 11.5px;
+    --text-base: 12px;
+    --text-md: 13px;
+    --text-lg: 14.5px;
+    --text-xl: 16px;
+    --text-2xl: 18px;
+    --text-3xl: 20px;
+    --space-5: 10px;
+    --space-6: 12px;
+    --space-7: 13px;
+    --space-8: 15px;
+    --space-9: 18px;
+    --space-10: 22px;
+  }
+
+  .sw-sticky-head {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: var(--c-ground);
+    margin-top: -10px !important;
+    margin-left: -10px !important;
+    margin-right: -10px !important;
+    padding: 10px 10px 8px !important;
+    border-bottom: 1px solid var(--c-line);
+  }
+  .sw-sticky-head.sw-sticky-head--inset {
+    margin: 0 0 var(--space-5) !important;
+    padding: 6px 0 8px !important;
+    background: var(--c-surface, var(--c-ground));
+  }
+
+  .sw-fit-phone {
+    min-width: 0 !important;
+  }
+
+  table.sw-stacked {
+    min-width: 0 !important;
+    table-layout: auto !important;
+  }
+  table.sw-stacked,
+  table.sw-stacked tbody,
+  table.sw-stacked tfoot,
+  table.sw-stacked tr,
+  table.sw-stacked td,
+  table.sw-stacked tbody th {
+    display: block;
+    width: auto !important;
+  }
+  table.sw-stacked thead {
+    display: none;
+  }
+  table.sw-stacked tr {
+    padding: 6px 0;
+    border-top: 1px solid var(--c-line);
+  }
+  table.sw-stacked tr:first-child {
+    border-top: none;
+  }
+  table.sw-stacked td,
+  table.sw-stacked tbody th {
+    padding: 3px 8px !important;
+    text-align: right !important;
+    border: none !important;
+    overflow-wrap: anywhere;
+  }
+  table.sw-stacked td::after,
+  table.sw-stacked tbody th::after {
+    content: "";
+    display: table;
+    clear: both;
+  }
+  table.sw-stacked td[data-label]:not([data-label=""])::before {
+    content: attr(data-label);
+    float: left;
+    margin-right: 12px;
+    color: var(--c-sub);
+    font-size: var(--text-2xs);
+    font-weight: var(--weight-bold);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    line-height: 1.9;
+  }
+  /* The first cell is usually the row's name: lead with it, unlabelled. */
+  table.sw-stacked td:first-child {
+    text-align: left !important;
+    font-weight: var(--weight-bold);
+  }
+  table.sw-stacked td:first-child::before {
+    content: none !important;
+  }
+}

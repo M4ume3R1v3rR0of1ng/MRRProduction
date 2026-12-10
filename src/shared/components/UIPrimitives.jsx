@@ -164,6 +164,9 @@ export function SkeletonCards({ count = 6, height = 132, cols = 3, label = "Load
 export function PageHeader({ icon: Icon, title, subtitle, actions, style }) {
   return (
     <div
+      // Pinned to the top of the page on a phone while the content scrolls under
+      // it (see .sw-sticky-head in tokens.css).
+      className="sw-sticky-head"
       style={{
         display: "flex",
         justifyContent: "space-between",
@@ -211,7 +214,9 @@ export function CardGrid({ minWidth = 260, gap = "var(--space-5)", fit = false, 
     <div
       style={{
         display: "grid",
-        gridTemplateColumns: `repeat(${fit ? "auto-fit" : "auto-fill"}, minmax(${minWidth}px, 1fr))`,
+        // min(…, 100%): a card never asks for more than the screen is wide, so a
+        // 340px card on a 330px-wide phone column shrinks instead of overflowing.
+        gridTemplateColumns: `repeat(${fit ? "auto-fit" : "auto-fill"}, minmax(min(${minWidth}px, 100%), 1fr))`,
         gap,
         ...style,
       }}

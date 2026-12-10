@@ -215,7 +215,7 @@ export default function AuditLogView({ perms, inv = [], users = [], companyId, l
 
   return (
     <Card variant="raised" pad="lg">
-      <div>
+      <div className="sw-sticky-head sw-sticky-head--inset">
         <Text as="h2" size="xl" weight="black" color={C.navy} style={{ margin: 0 }}>
           {t.alHeading}
         </Text>

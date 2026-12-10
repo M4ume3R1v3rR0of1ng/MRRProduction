@@ -542,19 +542,24 @@ export default function SettingsView({
   return (
     <div>
       {/* Tab bar */}
-      <Tabs
-        tabs={tabs}
-        value={currentTab}
-        onChange={setCurrentTab}
-        style={{ marginBottom: 20, borderBottomWidth: 1 }}
-      />
+      {/* Pinned on a phone so the tab bar stays reachable down a long panel. */}
+      <div className="sw-sticky-head" style={{ marginBottom: 20 }}>
+        <Tabs
+          tabs={tabs}
+          value={currentTab}
+          onChange={setCurrentTab}
+          style={{ marginBottom: 0, borderBottomWidth: 1 }}
+        />
+      </div>
 
       {/* ── PANEL: Permissions ─────────────────────────────────────────── */}
       {fullAdmin && currentTab === "Permissions" && (
         <Card pad="lg">
           <SectionTitle icon={Lock} title={t.stRolePerms} subtitle={t.stRolePermsDesc} />
           <div className="sw-table-scroll">
-            <Stack gap={0} style={{ minWidth: 860 }}>
+            {/* 860px keeps the five role columns readable on a desktop; on a phone
+                .sw-fit-phone drops it so the grid fits the screen instead. */}
+            <Stack gap={0} className="sw-fit-phone" style={{ minWidth: 860 }}>
               {/* Header row */}
               <Callout
                 bordered
@@ -585,7 +590,8 @@ export default function SettingsView({
                             onClick={() => handleResetRole(roleKey)}
                             style={{ marginTop: 3 }}
                           >
-                            <Undo2 size={11} aria-hidden="true" style={{ verticalAlign: "-1px" }} /> Reset
+                            <Undo2 size={11} aria-hidden="true" style={{ verticalAlign: "-1px" }} />{" "}
+                            Reset
                           </TextBtn>
                         </Stack>
                       );

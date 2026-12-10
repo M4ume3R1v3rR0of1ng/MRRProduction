@@ -9,7 +9,9 @@
 // The drag-over and today tints were literal rgba() of the light-mode leather
 // blue, which read as a bright smear on the dark surface. They are color-mix()
 // of the token now, so they theme with it.
+import { useRef } from "react";
 import { AlertTriangle, X } from "lucide-react";
+import { useStackedTable } from "../utils/useStackedTable";
 import { C } from "../utils/helpers";
 import { Row, Stack, Text, Muted, Card, SectionTitle } from "./LayoutPrimitives";
 import { Btn } from "./UIPrimitives";
@@ -45,7 +47,7 @@ export function WeekHeader({
           size="base"
           weight="bold"
           color={C.navy}
-          style={{ minWidth: 200, textAlign: "center" }}
+          style={{ minWidth: "min(200px, 40vw)", textAlign: "center" }}
         >
           {weekLabel}
         </Text>
@@ -73,8 +75,12 @@ export function WeekTable({
   labelWidth,
   children,
 }) {
+  // On a phone each row (crew lead / vehicle / trailer) stacks its seven days
+  // as labelled lines instead of an 800px grid scrolled sideways.
+  const wrapRef = useRef(null);
+  useStackedTable(wrapRef);
   return (
-    <div className="sw-table-scroll">
+    <div ref={wrapRef} className="sw-table-scroll">
       <table
         style={{ width: "100%", borderCollapse: "collapse", minWidth: 800, tableLayout: "fixed" }}
       >

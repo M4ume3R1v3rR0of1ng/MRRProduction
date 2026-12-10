@@ -356,7 +356,7 @@ export default function TrainingView({
 
   return (
     <div>
-      <Stack gap={0} style={{ marginBottom: "var(--space-6)" }}>
+      <Stack gap={0} className="sw-sticky-head" style={{ marginBottom: "var(--space-6)" }}>
         <Text as="h2" size="2xl" weight="extrabold" color={C.navy} style={{ margin: 0 }}>
           {t.trainingTitle}
         </Text>

@@ -1037,14 +1037,19 @@ export default function App() {
             className="global-app-scrollbar" // Connects with custom slim styling markers
             style={{
               flex: 1,
-              padding: isMobile ? 16 : 20,
+              // 10px on a phone: matches .sw-sticky-head's negative margins in
+              // tokens.css, which pull a pinned page header out to the edges.
+              padding: isMobile ? 10 : 20,
               // Room for the A.N.V.I.L. button, which floats 56px tall and 20px up
               // from the bottom-right corner of every page (ChatWidget). Without it
               // whatever sits last on a page could never scroll out from under the
               // button. Team Chat is last on the dashboard, so its Send button was
               // covered and hard to tap. 56 + 20 + 12 of breathing room = 88.
-              paddingBottom: isMobile ? 16 + 88 : 20 + 88,
+              paddingBottom: isMobile ? 10 + 88 : 20 + 88,
               overflowY: "auto", // Confines scroll mechanics strictly to the open sub-view card
+              // A phone page never scrolls sideways. Wide tables stack themselves
+              // (useStackedTable) and card grids shrink to fit; this is the backstop.
+              overflowX: isMobile ? "hidden" : undefined,
               background: C.bg,
             }}
           >

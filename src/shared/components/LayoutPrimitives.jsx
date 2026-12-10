@@ -1,4 +1,6 @@
+import { useRef } from "react";
 import { C } from "../utils/helpers";
+import { useStackedTable } from "../utils/useStackedTable";
 
 // The layer above Btn/Inp/Modal: surfaces, spacing, and the small text styles
 // views kept rebuilding inline. Before these existed, 17 files hand-built card
@@ -460,8 +462,12 @@ export function Table({
   ]
     .filter(Boolean)
     .join(" ");
+  // On a phone, too wide to fit becomes stacked rows rather than a sideways scroll.
+  const wrapRef = useRef(null);
+  useStackedTable(wrapRef);
   return (
     <div
+      ref={wrapRef}
       className="sw-table-scroll"
       style={{
         ...(maxHeight ? { maxHeight, overflowY: "auto" } : {}),

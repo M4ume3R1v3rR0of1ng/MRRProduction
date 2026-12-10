@@ -8,7 +8,7 @@
 // number). Only fleet_edit holders see Add, Edit, Archive and Find Past Records,
 // and the database enforces the same line (shops_write policy), so hiding the
 // buttons is a courtesy, not the lock.
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Store, Phone, Mail, MapPin, User, Plus, Link2 } from "lucide-react";
 import { supabase } from "@/shared/utils/supabase";
 import { C } from "@/shared/utils/helpers";
@@ -32,6 +32,7 @@ import { useNotify } from "@/shared/context/NotificationContext";
 import { translations } from "@/shared/utils/translations";
 import { logAction } from "@/shared/utils/logger";
 import { shopHistory, shopFormError, parseSpecialties } from "./shops";
+import { useStackedTable } from "@/shared/utils/useStackedTable";
 
 const money = (n) =>
   (Number(n) || 0).toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -367,6 +368,9 @@ export default function ShopsPanel({
 }
 
 function ShopDetail({ shop, history, t, canEdit, linking, onEdit, onArchive, onLinkPast }) {
+  // History stacks into labelled rows on a phone instead of scrolling sideways.
+  const historyRef = useRef(null);
+  useStackedTable(historyRef);
   const contactRows = [
     [Phone, shop.phone, shop.phone ? `tel:${shop.phone.replace(/[^\d+]/g, "")}` : null],
     [Mail, shop.email, shop.email ? `mailto:${shop.email}` : null],
@@ -440,7 +444,7 @@ function ShopDetail({ shop, history, t, canEdit, linking, onEdit, onArchive, onL
         {history.done.length === 0 ? (
           <Muted>{t.shNoHistory}</Muted>
         ) : (
-          <div style={{ overflowX: "auto" }}>
+          <div ref={historyRef} style={{ overflowX: "auto" }}>
             <table
               style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--text-sm)" }}
             >

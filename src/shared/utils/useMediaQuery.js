@@ -5,7 +5,8 @@
 // shape, not just restyle, on a small screen, where a CSS rule alone cannot help.
 import { useEffect, useState } from "react";
 
-export const PHONE_QUERY = "(max-width: 640px)";
+// Same breakpoint App.jsx uses for its phone layout (window.innerWidth <= 768).
+export const PHONE_QUERY = "(max-width: 768px)";
 
 export function useMediaQuery(query) {
   const [matches, setMatches] = useState(

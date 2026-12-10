@@ -880,40 +880,42 @@ export default function DashboardView({
       {/* Upper Welcome Context Row — company-branded + live clock. The accent stripe
           picks up each company's brand color; the subtitle is the company's own name
           + tagline (was a hardcoded "Saint Joe Road Warehouse" shown for every tenant). */}
-      <Row
-        gap={6}
-        wrap
-        style={{
-          marginBottom: 14,
-          borderLeft: `4px solid ${C.accent}`,
-          paddingLeft: 14,
-        }}
-      >
-        {activeLogo && (
-          <img
-            src={activeLogo}
-            alt=""
-            style={{ height: 44, maxWidth: 130, objectFit: "contain", flexShrink: 0 }}
-          />
-        )}
-        <Stack gap={0} style={{ minWidth: 0, flex: "1 1 220px" }}>
-          <Text as="h1" size="2xl" weight="black" color={C.navy} style={{ margin: 0 }}>
-            {greeting}, {displayName(user)}
-          </Text>
-          <Muted as="p" size="sm" style={{ margin: "3px 0 0" }}>
-            {company?.branding?.displayName || company?.name || "Steadwerk"}
-            {company?.branding?.tagline ? ` · ${company.branding.tagline}` : ""}
-            {" · "}
-            {new Date().toLocaleDateString(lang === "es" ? "es-ES" : "en-US", {
-              weekday: "long",
-              month: "long",
-              day: "numeric",
-              year: "numeric",
-            })}
-          </Muted>
-        </Stack>
-        <LiveClock lang={lang} />
-      </Row>
+      {/* Pinned on a phone like every other page's header. */}
+      <div className="sw-sticky-head" style={{ marginBottom: 14 }}>
+        <Row
+          gap={6}
+          wrap
+          style={{
+            borderLeft: `4px solid ${C.accent}`,
+            paddingLeft: 14,
+          }}
+        >
+          {activeLogo && (
+            <img
+              src={activeLogo}
+              alt=""
+              style={{ height: 44, maxWidth: 130, objectFit: "contain", flexShrink: 0 }}
+            />
+          )}
+          <Stack gap={0} style={{ minWidth: 0, flex: "1 1 220px" }}>
+            <Text as="h1" size="2xl" weight="black" color={C.navy} style={{ margin: 0 }}>
+              {greeting}, {displayName(user)}
+            </Text>
+            <Muted as="p" size="sm" style={{ margin: "3px 0 0" }}>
+              {company?.branding?.displayName || company?.name || "Steadwerk"}
+              {company?.branding?.tagline ? ` · ${company.branding.tagline}` : ""}
+              {" · "}
+              {new Date().toLocaleDateString(lang === "es" ? "es-ES" : "en-US", {
+                weekday: "long",
+                month: "long",
+                day: "numeric",
+                year: "numeric",
+              })}
+            </Muted>
+          </Stack>
+          <LiveClock lang={lang} />
+        </Row>
+      </div>
 
       {/* Quick actions — start the common daily tasks in one click. Each is gated by
           the permission that makes it meaningful; the row hides if none apply. */}
