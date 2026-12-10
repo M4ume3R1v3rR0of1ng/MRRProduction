@@ -580,6 +580,7 @@ export const translations = {
       "Checkout opened in a new tab. {name} is marked billed once the subscription clears.",
     ocStartBillingFailed: "Could not start billing:",
     visitingBanner: "You are inside {name} as platform owner. Changes affect their live data.",
+    visitingBannerShort: "Visiting {name} · live data",
     visitingUnknownCompany: "another company",
     visitingLeave: "Leave",
     visitingLeaving: "Leaving...",
@@ -2626,6 +2627,7 @@ export const translations = {
     ocCancelsAtPeriodEnd: "Se cancela al final del período",
     visitingBanner:
       "Está dentro de {name} como dueño de la plataforma. Los cambios afectan sus datos reales.",
+    visitingBannerShort: "Visitando {name} · datos reales",
     visitingUnknownCompany: "otra empresa",
     visitingLeave: "Salir",
     visitingLeaving: "Saliendo...",

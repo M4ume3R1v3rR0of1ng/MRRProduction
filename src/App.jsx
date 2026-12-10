@@ -1,5 +1,5 @@
 // src/App.jsx
-import { lazy, Suspense, useState, useEffect, useMemo, useRef } from "react";
+import { lazy, Suspense, useState, useEffect, useMemo } from "react";
 import {
   Routes,
   Route,
@@ -181,9 +181,13 @@ export default function App() {
   // A.N.V.I.L. button all end above it, instead of the banner drawing over the menu's
   // footer and the last rows of every page. While a banner is up it is the thing that
   // clears the iOS home indicator, so --shell-safe-bottom drops to 0 for the rest.
-  const bannerStackRef = useRef(null);
+  // A callback ref held in state, not useRef: the stack is not in the DOM on the
+  // first render (the loading splash returns early), and an effect keyed on a plain
+  // ref ran once with nothing to measure and never ran again, so the menu still ran
+  // under the banner. Keyed on the element, it re-runs the moment the stack mounts.
+  const [bannerStackEl, setBannerStackEl] = useState(null);
   useEffect(() => {
-    const el = bannerStackRef.current;
+    const el = bannerStackEl;
     const root = document.documentElement;
     if (!el || typeof ResizeObserver === "undefined") return undefined;
     const publish = () => {
@@ -200,7 +204,7 @@ export default function App() {
       root.style.removeProperty("--bottom-banner-h");
       root.style.removeProperty("--shell-safe-bottom");
     };
-  }, []);
+  }, [bannerStackEl]);
   const [inventorySearchQuery, setInventorySearchQuery] = useState("");
   // Deep-link from OmniSearch (which record the destination view should open)
   // and the "just moved down the pipeline" highlight both live in the query
@@ -750,7 +754,7 @@ export default function App() {
             one has anything down there to clear. Insert a new banner and set
             the flag on whatever it displaces. */}
         <Stack
-          ref={bannerStackRef}
+          ref={setBannerStackEl}
           gap={0}
           style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 900 }}
         >
