@@ -1025,11 +1025,17 @@ button:disabled {
     margin-right: -10px !important;
     padding: 10px 10px 8px !important;
     border-bottom: 1px solid var(--c-line);
+    /* iOS Safari pins a sticky box inside the scroller's 10px padding, which
+       left a strip above the header where rows scrolled past and showed through.
+       A solid band of the page colour above the header covers that strip. It
+       paints, it does not take space, so the header itself does not move. */
+    box-shadow: 0 -12px 0 0 var(--c-ground);
   }
   .sw-sticky-head.sw-sticky-head--inset {
     margin: 0 0 var(--space-5) !important;
     padding: 6px 0 8px !important;
     background: var(--c-surface, var(--c-ground));
+    box-shadow: 0 -12px 0 0 var(--c-surface, var(--c-ground));
   }
 
   .sw-fit-phone {
