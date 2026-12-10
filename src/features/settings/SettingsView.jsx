@@ -51,6 +51,7 @@ import {
   Grid,
 } from "@/shared/components/UIPrimitives";
 import { translations } from "@/shared/utils/translations";
+import { useMediaQuery, PHONE_QUERY } from "@/shared/utils/useMediaQuery";
 import { useNotify } from "@/shared/context/NotificationContext";
 // ── IMPORT ADDED ──────────────────────────────────────────────────────────
 // accuLynxSync.js lives in features/jobs/ (its primary domain) — settings only
@@ -177,6 +178,10 @@ export default function SettingsView({
   // and hands branding over; the rest of the tabs already worked for any member.
   const fullAdmin = currentUser?.role === "admin" || currentUser?.isPlatformAdmin === true;
   const [currentTab, setCurrentTab] = useState(fullAdmin ? "Permissions" : "Automations");
+  // Phone: five role columns side by side do not fit, so the permissions panel
+  // shows one role at a time, picked from a dropdown.
+  const phone = useMediaQuery(PHONE_QUERY);
+  const [phoneRole, setPhoneRole] = useState(() => ROLE_COLS?.[0]?.[0] || "");
   // Company display name + tax, stored in companies.branding via set_company_branding.
   // This is what the top bar, sidebar, and every PDF report read — so a tenant controls
   // how their name and tax line appear without touching code.
@@ -553,13 +558,91 @@ export default function SettingsView({
       </div>
 
       {/* ── PANEL: Permissions ─────────────────────────────────────────── */}
-      {fullAdmin && currentTab === "Permissions" && (
+      {/* Phone: one role at a time. Same toggles, same handlers as the desktop
+          matrix below; only the layout differs. */}
+      {fullAdmin && currentTab === "Permissions" && phone && (
+        <Card pad="lg">
+          <SectionTitle icon={Lock} title={t.stRolePerms} subtitle={t.stRolePermsDesc} />
+          <Row gap={3} style={{ marginBottom: 12 }}>
+            <Sel
+              value={phoneRole}
+              onChange={(e) => setPhoneRole(e.target.value)}
+              aria-label={t.stRole || "Role"}
+              style={{ flex: 1, width: "auto", fontWeight: "var(--weight-bold)" }}
+            >
+              {ROLE_COLS?.filter(Array.isArray).map(([roleKey, roleLabel]) => (
+                <option key={roleKey} value={roleKey}>
+                  {roleLabel}
+                </option>
+              ))}
+            </Sel>
+            <Btn v="outline" sz="sm" onClick={() => handleResetRole(phoneRole)}>
+              <Undo2 size={13} aria-hidden="true" /> Reset
+            </Btn>
+          </Row>
+
+          {PERM_GROUPS?.map(([groupTitle, groupKeys]) => (
+            <Stack key={groupTitle} gap={0} style={{ marginBottom: 10 }}>
+              <Eyebrow
+                color={T.shellInk}
+                style={{
+                  background: T.shell,
+                  padding: "6px 12px",
+                  borderRadius: `${T.radius} ${T.radius} 0 0`,
+                }}
+              >
+                {groupTitle}
+              </Eyebrow>
+              <Card
+                variant="flat"
+                pad="none"
+                style={{
+                  borderTop: "none",
+                  borderRadius: `0 0 ${T.radius} ${T.radius}`,
+                  overflow: "hidden",
+                }}
+              >
+                {Array.isArray(groupKeys) &&
+                  groupKeys.map((pKey, idx) => (
+                    <Row
+                      key={pKey}
+                      gap={4}
+                      justify="space-between"
+                      style={{
+                        padding: "10px 12px",
+                        borderTop: idx === 0 ? "none" : `1px solid ${T.border}`,
+                        background: T.white,
+                      }}
+                    >
+                      <Stack gap={0} style={{ minWidth: 0, flex: 1 }}>
+                        <Text size="base" weight="semibold" color={T.navy}>
+                          {PERM_DEFS[pKey]?.label || pKey}
+                        </Text>
+                        <Text size="xs" color={T.slateL} style={{ marginTop: 2 }}>
+                          {PERM_DEFS[pKey]?.desc || ""}
+                        </Text>
+                      </Stack>
+                      <div style={{ flexShrink: 0 }}>
+                        <Toggle
+                          on={!!rolePerms?.[phoneRole]?.[pKey]}
+                          onChange={() => handleTogglePerm(phoneRole, pKey)}
+                        />
+                      </div>
+                    </Row>
+                  ))}
+              </Card>
+            </Stack>
+          ))}
+        </Card>
+      )}
+
+      {fullAdmin && currentTab === "Permissions" && !phone && (
         <Card pad="lg">
           <SectionTitle icon={Lock} title={t.stRolePerms} subtitle={t.stRolePermsDesc} />
           <div className="sw-table-scroll">
-            {/* 860px keeps the five role columns readable on a desktop; on a phone
-                .sw-fit-phone drops it so the grid fits the screen instead. */}
-            <Stack gap={0} className="sw-fit-phone" style={{ minWidth: 860 }}>
+            {/* 860px keeps the five role columns readable; phones get the
+                one-role-at-a-time panel above instead of this matrix. */}
+            <Stack gap={0} style={{ minWidth: 860 }}>
               {/* Header row */}
               <Callout
                 bordered
