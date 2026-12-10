@@ -9,8 +9,9 @@
 // none of them offers is a single timeline you can page backwards through, so
 // that is what this is: look across all three, and look at what already happened.
 import { useMemo, useState } from "react";
-import { Calendar, Truck, Wrench, AlertTriangle } from "lucide-react";
+import { Calendar, Truck, Wrench, AlertTriangle, ChevronLeft, ChevronRight } from "lucide-react";
 import { C, parseDay, todayLocal } from "@/shared/utils/helpers";
+import { useMediaQuery, PHONE_QUERY } from "@/shared/utils/useMediaQuery";
 import { buildSchedule, monthGrid, monthNames, weekdayShort } from "@/shared/utils/schedule";
 import {
   Btn,
@@ -24,6 +25,7 @@ import {
   StatusDot,
   Eyebrow,
   Callout,
+  Sel,
 } from "@/shared/components/UIPrimitives";
 import { translations } from "@/shared/utils/translations";
 
@@ -78,6 +80,17 @@ export default function ScheduleView({
     { jobs: 0, maint: 0, conflicts: 0 },
   );
 
+  // On a phone the grid fits the screen instead of scrolling sideways: each day
+  // shows coloured counts rather than job names, and tapping it opens the list.
+  const phone = useMediaQuery(PHONE_QUERY);
+
+  // Years offered in the picker: five back for history, two ahead for booking,
+  // widened to the shown year if the arrows have paged past either end.
+  const years = [];
+  const firstYear = Math.min(todayDate.getFullYear() - 5, cursor.year);
+  const lastYear = Math.max(todayDate.getFullYear() + 2, cursor.year);
+  for (let y = lastYear; y >= firstYear; y--) years.push(y);
+
   const isCurrentMonth =
     cursor.year === todayDate.getFullYear() && cursor.month === todayDate.getMonth();
   const openDay = dayOpen ? byKey.get(dayOpen) : null;
@@ -104,20 +117,34 @@ export default function ScheduleView({
         actions={
           <>
             <Btn v="ghost" sz="sm" onClick={() => step(-1)} aria-label={t.schPrevMonth}>
-              ←
+              <ChevronLeft size={16} aria-hidden="true" />
             </Btn>
-            <Text
-              as="span"
-              size="lg"
-              weight="extrabold"
-              color={C.navy}
-              font="display"
-              style={{ minWidth: 148, textAlign: "center" }}
+            <Sel
+              value={cursor.month}
+              onChange={(e) => setCursor((c) => ({ ...c, month: Number(e.target.value) }))}
+              aria-label={t.schMonth || "Month"}
+              style={{ width: "auto", padding: "6px 8px", fontWeight: "var(--weight-bold)" }}
             >
-              {MONTH_NAMES[cursor.month]} {cursor.year}
-            </Text>
+              {MONTH_NAMES.map((name, i) => (
+                <option key={name} value={i}>
+                  {name}
+                </option>
+              ))}
+            </Sel>
+            <Sel
+              value={cursor.year}
+              onChange={(e) => setCursor((c) => ({ ...c, year: Number(e.target.value) }))}
+              aria-label={t.schYear || "Year"}
+              style={{ width: "auto", padding: "6px 8px", fontWeight: "var(--weight-bold)" }}
+            >
+              {years.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </Sel>
             <Btn v="ghost" sz="sm" onClick={() => step(1)} aria-label={t.schNextMonth}>
-              →
+              <ChevronRight size={16} aria-hidden="true" />
             </Btn>
             {!isCurrentMonth && (
               <Btn v="outline" sz="sm" onClick={goToday}>
@@ -149,7 +176,7 @@ export default function ScheduleView({
 
       {/* ── month grid ── */}
       <div className="sw-table-scroll">
-        <div style={{ minWidth: 700 }}>
+        <div style={{ minWidth: phone ? 0 : 700 }}>
           <div
             style={{
               display: "grid",
@@ -182,8 +209,9 @@ export default function ScheduleView({
                     background: isToday ? C.gL : otherMonth ? "transparent" : C.w,
                     border: isToday ? `1.5px solid ${C.gold}` : `1px solid ${C.bd}`,
                     borderRadius: "var(--radius-md)",
-                    padding: "6px 6px 8px",
-                    minHeight: 108,
+                    padding: phone ? "4px 3px 5px" : "6px 6px 8px",
+                    minHeight: phone ? 54 : 108,
+                    minWidth: 0,
                     display: "flex",
                     flexDirection: "column",
                     gap: 3,
@@ -203,7 +231,7 @@ export default function ScheduleView({
                     >
                       {d.getDate()}
                     </Text>
-                    {day.trailerCount > 0 && (
+                    {!phone && day.trailerCount > 0 && (
                       <Row
                         inline
                         title={`${day.trailerCount} trailer(s) out`}
@@ -217,63 +245,100 @@ export default function ScheduleView({
                     )}
                   </Row>
 
-                  {day.jobs.slice(0, 3).map((j) => (
-                    <span
-                      key={j.id}
-                      title={`${j.title}${j.supervisor ? ` · ${j.supervisor}` : ""}`}
-                      style={{
-                        borderLeft: `3px solid ${C.gr}`,
-                        background: C.lg,
-                        borderRadius: 3,
-                        padding: "2px 4px",
-                        fontSize: "var(--text-2xs)",
-                        color: C.navy,
-                        fontWeight: "var(--weight-bold)",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                        opacity: j.finished ? 0.55 : 1,
-                        textDecoration: j.finished ? "line-through" : "none",
-                      }}
-                    >
-                      {j.title}
-                    </span>
-                  ))}
-
-                  {day.maint.slice(0, 2).map((m) => (
-                    <span
-                      key={m.id}
-                      title={`${m.vehicle} · ${m.issue}`}
-                      style={{
-                        borderLeft: `3px solid ${C.pu}`,
-                        background: C.lg,
-                        borderRadius: 3,
-                        padding: "2px 4px",
-                        fontSize: "var(--text-2xs)",
-                        color: C.navy,
-                        fontWeight: "var(--weight-bold)",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                        opacity: m.finished ? 0.55 : 1,
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 3,
-                      }}
-                    >
-                      <Wrench size={9} aria-hidden="true" /> {m.vehicle}
-                    </span>
-                  ))}
-
-                  {busy >
-                    (day.jobs.length > 3 ? 3 : day.jobs.length) +
-                      (day.maint.length > 2 ? 2 : day.maint.length) && (
-                    <Muted as="span" size="2xs">
-                      +{busy - Math.min(day.jobs.length, 3) - Math.min(day.maint.length, 2)} more
-                    </Muted>
+                  {phone && busy > 0 && (
+                    <Row gap="3px" wrap style={{ fontSize: "var(--text-2xs)", lineHeight: 1.1 }}>
+                      {day.jobs.length > 0 && (
+                        <Row
+                          inline
+                          as="span"
+                          gap="2px"
+                          title={`${day.jobs.length} ${t.schLegendJob}`}
+                        >
+                          <StatusDot color={C.gr} size={7} />
+                          <Text as="span" size="2xs" weight="bold" color={C.navy}>
+                            {day.jobs.length}
+                          </Text>
+                        </Row>
+                      )}
+                      {day.maint.length > 0 && (
+                        <Row
+                          inline
+                          as="span"
+                          gap="2px"
+                          title={`${day.maint.length} ${t.schLegendShop}`}
+                        >
+                          <StatusDot color={C.pu} size={7} />
+                          <Text as="span" size="2xs" weight="bold" color={C.navy}>
+                            {day.maint.length}
+                          </Text>
+                        </Row>
+                      )}
+                      {day.conflicts.length > 0 && (
+                        <AlertTriangle size={10} color={C.am} aria-label={t.schConflict} />
+                      )}
+                    </Row>
                   )}
 
-                  {day.conflicts.length > 0 && (
+                  {!phone &&
+                    day.jobs.slice(0, 3).map((j) => (
+                      <span
+                        key={j.id}
+                        title={`${j.title}${j.supervisor ? ` · ${j.supervisor}` : ""}`}
+                        style={{
+                          borderLeft: `3px solid ${C.gr}`,
+                          background: C.lg,
+                          borderRadius: 3,
+                          padding: "2px 4px",
+                          fontSize: "var(--text-2xs)",
+                          color: C.navy,
+                          fontWeight: "var(--weight-bold)",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                          opacity: j.finished ? 0.55 : 1,
+                          textDecoration: j.finished ? "line-through" : "none",
+                        }}
+                      >
+                        {j.title}
+                      </span>
+                    ))}
+
+                  {!phone &&
+                    day.maint.slice(0, 2).map((m) => (
+                      <span
+                        key={m.id}
+                        title={`${m.vehicle} · ${m.issue}`}
+                        style={{
+                          borderLeft: `3px solid ${C.pu}`,
+                          background: C.lg,
+                          borderRadius: 3,
+                          padding: "2px 4px",
+                          fontSize: "var(--text-2xs)",
+                          color: C.navy,
+                          fontWeight: "var(--weight-bold)",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                          opacity: m.finished ? 0.55 : 1,
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 3,
+                        }}
+                      >
+                        <Wrench size={9} aria-hidden="true" /> {m.vehicle}
+                      </span>
+                    ))}
+
+                  {!phone &&
+                    busy >
+                      (day.jobs.length > 3 ? 3 : day.jobs.length) +
+                        (day.maint.length > 2 ? 2 : day.maint.length) && (
+                      <Muted as="span" size="2xs">
+                        +{busy - Math.min(day.jobs.length, 3) - Math.min(day.maint.length, 2)} more
+                      </Muted>
+                    )}
+
+                  {!phone && day.conflicts.length > 0 && (
                     <Row
                       inline
                       as="span"

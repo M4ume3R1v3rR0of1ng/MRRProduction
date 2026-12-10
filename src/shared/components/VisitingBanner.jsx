@@ -16,7 +16,8 @@
 // time, and two separately-fixed bars at bottom:0 draw on top of each other.
 // `stacked` says another banner sits below this one, which is what decides
 // whether this one pads for the iOS home indicator.
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { useMediaQuery, PHONE_QUERY } from "../utils/useMediaQuery";
 import { Eye } from "lucide-react";
 import { supabase } from "../utils/supabase";
 import { C } from "../utils/helpers";
@@ -29,16 +30,7 @@ export default function VisitingBanner({ user, onLogout, stacked = false, lang =
   // On a phone the full sentence wrapped to two lines with the Leave button on a
   // third, and that tall bar took a big bite out of the screen. Narrow screens get
   // one short line with Leave beside it.
-  const narrowQuery = "(max-width: 640px)";
-  const [narrow, setNarrow] = useState(
-    () => typeof window !== "undefined" && window.matchMedia(narrowQuery).matches
-  );
-  useEffect(() => {
-    const mq = window.matchMedia(narrowQuery);
-    const onChange = () => setNarrow(mq.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
+  const narrow = useMediaQuery(PHONE_QUERY);
 
   if (!user?.isVisiting) return null;
   const companyName = user.companyName || t.visitingUnknownCompany;
