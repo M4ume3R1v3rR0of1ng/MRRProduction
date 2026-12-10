@@ -751,24 +751,29 @@ export default function OwnerConsole({ user, lang = "en" }) {
               justify="space-between"
               style={{ padding: "8px 12px", background: C.lg, borderRadius: 8 }}
             >
-              <div>
-                <Text as="span" weight="bold" color={C.navy}>
-                  {a.full_name || a.email}
-                </Text>
-                <Muted as="span" size="sm" style={{ marginLeft: 8 }}>
+              {/* Name on one line, email under it. minWidth 0 lets this column
+                  shrink and the email wrap, so the Revoke button stays inside
+                  the row on a phone instead of being pushed past the card. */}
+              <div style={{ flex: "1 1 auto", minWidth: 0 }}>
+                <div>
+                  <Text as="span" weight="bold" color={C.navy}>
+                    {a.full_name || a.email}
+                  </Text>
+                  {a.email === user.email && (
+                    <Text
+                      as="span"
+                      size="xs"
+                      weight="extrabold"
+                      color={BRAND.pasture}
+                      style={{ marginLeft: 8 }}
+                    >
+                      you
+                    </Text>
+                  )}
+                </div>
+                <Muted as="div" size="sm" style={{ overflowWrap: "anywhere" }}>
                   {a.email}
                 </Muted>
-                {a.email === user.email && (
-                  <Text
-                    as="span"
-                    size="xs"
-                    weight="extrabold"
-                    color={BRAND.pasture}
-                    style={{ marginLeft: 8 }}
-                  >
-                    you
-                  </Text>
-                )}
               </div>
               <Btn
                 v="outline"
@@ -777,6 +782,7 @@ export default function OwnerConsole({ user, lang = "en" }) {
                 onClick={() => revokeAdmin(a.email)}
                 disabled={padmins.length === 1}
                 title={padmins.length === 1 ? "Can't remove the last platform admin" : "Revoke"}
+                style={{ flexShrink: 0 }}
               >
                 {t.ocRevoke}
               </Btn>

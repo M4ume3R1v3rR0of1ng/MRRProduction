@@ -254,7 +254,11 @@ export default function Sidebar({
       style={{
         width: collapsed ? 60 : 215,
         background: C.shell,
-        minHeight: "100vh",
+        // Fill whatever box App.jsx gives the drawer, not the whole screen. On a
+        // phone the drawer starts under the header and ends above the visiting /
+        // role-preview banner, so 100vh overflowed it by both and pushed the
+        // profile footer under the banner.
+        minHeight: "100%",
         display: "flex",
         flexDirection: "column",
         transition: "width 0.2s",
