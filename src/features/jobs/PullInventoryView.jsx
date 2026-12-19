@@ -77,6 +77,7 @@ import {
   CheckChip,
 } from "@/shared/components/UIPrimitives";
 import { logAction } from "@/shared/utils/logger";
+import { tellFollowers } from "@/shared/utils/platformFollowers";
 import { supabase, updateRowStrict, isTransportError } from "@/shared/utils/supabase";
 import { sendLowStockAlerts } from "@/features/inventory/lowStockAlerts";
 import { useNotify } from "@/shared/context/NotificationContext";
@@ -591,6 +592,7 @@ export default function PullInventory({
 
       // Email the assigned supervisor if the company enabled "Materials pulled".
       notifyJobMove({ transition: "active", job: updatedJob, users, prefs: jobNotifications });
+      tellFollowers("jobs.active", updatedJob.id);
 
       // Pulls are the main way stock drops below threshold — alert the
       // opted-in managers when this pull crosses an item's alert line.
@@ -659,6 +661,7 @@ export default function PullInventory({
       setJobs((p) => p.map((j) => (j.id === sel.id ? updatedJob : j)));
       // Email the assigned supervisor if the company enabled "Completed".
       notifyJobMove({ transition: "completed", job: updatedJob, users, prefs: jobNotifications });
+      tellFollowers("jobs.completed", updatedJob.id);
       setModal(null);
       setRetQtys({});
       setSel(null);

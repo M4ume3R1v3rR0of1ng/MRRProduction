@@ -561,6 +561,11 @@ begin
   perform public._mig_record('70_notification_prefs.sql',
     public._mig_has_table('notification_prefs'),
     'table notification_prefs');
+
+  -- 72 adds one table nothing earlier made.
+  perform public._mig_record('72_platform_company_alerts.sql',
+    public._mig_has_table('platform_company_alerts'),
+    'table platform_company_alerts');
 end $;
 
 -- The five that leave no distinguishable trace. Recorded so the ledger lists

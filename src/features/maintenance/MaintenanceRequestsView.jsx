@@ -16,6 +16,7 @@ import {
   KeyRound,
   Pencil,
 } from "lucide-react";
+import { tellFollowers } from "@/shared/utils/platformFollowers";
 import { supabase, updateRowStrict } from "@/shared/utils/supabase";
 import { C } from "@/shared/utils/helpers";
 import { translations } from "@/shared/utils/translations";
@@ -249,6 +250,7 @@ export default function MaintenanceRequestsView({
 
     // Same fire-and-forget dispatch as the Fleet view's copy of this flow: the ticket is
     // already saved, so the relay must never turn a successful filing into an error.
+    tellFollowers("maintenance.filed", createdRecord.id);
     notifyMaintFiled({
       req: createdRecord,
       recipients: maintManagers,
@@ -325,6 +327,9 @@ export default function MaintenanceRequestsView({
     // the ticket's vehicle. `notifyRequester` already encodes "this wasn't the
     // requester's own edit"; actorId re-checks it inside the helper so the rule holds if
     // this call is ever moved.
+    if (status === "scheduled" || status === "completed") {
+      tellFollowers(`maintenance.${status}`, id);
+    }
     if (notifyRequester) {
       notifyMaintStatus({
         status,
@@ -496,6 +501,7 @@ export default function MaintenanceRequestsView({
       "maintenance",
     );
 
+    tellFollowers("maintenance.completed", req.id);
     if (notifyRequester) {
       // `freshVehs` on purpose, not the `vehs` prop. Completing a ticket can MOVE the
       // driver — complete_maintenance_service takes a reassignment (supabase/38) and the

@@ -1739,6 +1739,11 @@ export const translations = {
     // they are state values compared against, not labels — so only `label` here.
     stTabPermissions: "Permissions",
     stTabAutomations: "Automations",
+    stTabCompanyAlerts: "Company Alerts",
+    stCompanyAlertsDesc:
+      "Choose which companies you want to hear about. You are told when a job is approved, pulled, completed or closed, when a maintenance request is filed, scheduled or completed, and when a vehicle is assigned. Only you see these choices, and things you do yourself are skipped. Push needs the Steadwerk iPhone app.",
+    stCompanyAlertsLoading: "Loading companies…",
+    stCompanyAlertsLoadFail: "Could not load your company alerts.",
     stTabCrm: "CRM Integration",
     stTabBranding: "Branding",
     stTabWarehouses: "Warehouses",
@@ -3783,6 +3788,11 @@ export const translations = {
     stNoAddress: "Sin dirección registrada",
     stTabPermissions: "Permisos",
     stTabAutomations: "Automatizaciones",
+    stTabCompanyAlerts: "Alertas de Empresas",
+    stCompanyAlertsDesc:
+      "Elija de qué empresas quiere recibir avisos. Se le avisa cuando un trabajo se aprueba, se surte, se completa o se cierra, cuando una solicitud de mantenimiento se crea, se programa o se completa, y cuando se asigna un vehículo. Solo usted ve estas opciones, y no se le avisa de lo que hace usted mismo. Las notificaciones push requieren la app Steadwerk para iPhone.",
+    stCompanyAlertsLoading: "Cargando empresas…",
+    stCompanyAlertsLoadFail: "No se pudieron cargar sus alertas de empresas.",
     stTabCrm: "Integración CRM",
     stTabBranding: "Identidad",
     stTabWarehouses: "Bodegas",
