@@ -554,14 +554,14 @@ export default function SettingsView({
     <div>
       {/* Tab bar */}
       {/* Pinned on a phone so the tab bar stays reachable down a long panel. */}
-      <div className="sw-sticky-head" style={{ marginBottom: 20 }}>
+      <Stack gap={0} className="sw-sticky-head" style={{ marginBottom: 20 }}>
         <Tabs
           tabs={tabs}
           value={currentTab}
           onChange={setCurrentTab}
           style={{ marginBottom: 0, borderBottomWidth: 1 }}
         />
-      </div>
+      </Stack>
 
       {/* ── PANEL: Permissions ─────────────────────────────────────────── */}
       {/* Phone: one role at a time. Same toggles, same handlers as the desktop
@@ -628,12 +628,12 @@ export default function SettingsView({
                           {PERM_DEFS[pKey]?.desc || ""}
                         </Text>
                       </Stack>
-                      <div style={{ flexShrink: 0 }}>
+                      <Row gap={0} style={{ flexShrink: 0 }}>
                         <Toggle
                           on={!!rolePerms?.[phoneRole]?.[pKey]}
                           onChange={() => handleTogglePerm(phoneRole, pKey)}
                         />
-                      </div>
+                      </Row>
                     </Row>
                   ))}
               </Card>

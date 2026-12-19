@@ -22,7 +22,7 @@ import { Eye } from "lucide-react";
 import { supabase } from "../utils/supabase";
 import { C } from "../utils/helpers";
 import { translations } from "../utils/translations";
-import { Btn, Row } from "./UIPrimitives";
+import { Btn, Row, Text } from "./UIPrimitives";
 
 export default function VisitingBanner({ user, onLogout, stacked = false, lang = "en" }) {
   const t = translations[lang] || translations.en;
@@ -93,9 +93,9 @@ export default function VisitingBanner({ user, onLogout, stacked = false, lang =
       >
         <Eye size={narrow ? 13 : 16} aria-hidden="true" style={{ flexShrink: 0 }} />{" "}
         {narrow ? (
-          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          <Text as="span" truncate>
             {(t.visitingBannerShort || t.visitingBanner).replace("{name}", companyName)}
-          </span>
+          </Text>
         ) : (
           t.visitingBanner.replace("{name}", companyName)
         )}

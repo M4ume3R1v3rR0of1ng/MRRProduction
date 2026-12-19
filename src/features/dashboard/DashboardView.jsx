@@ -881,7 +881,7 @@ export default function DashboardView({
           picks up each company's brand color; the subtitle is the company's own name
           + tagline (was a hardcoded "Saint Joe Road Warehouse" shown for every tenant). */}
       {/* Pinned on a phone like every other page's header. */}
-      <div className="sw-sticky-head" style={{ marginBottom: 14 }}>
+      <Stack gap={0} className="sw-sticky-head" style={{ marginBottom: 14 }}>
         <Row
           gap={6}
           wrap
@@ -915,7 +915,7 @@ export default function DashboardView({
           </Stack>
           <LiveClock lang={lang} />
         </Row>
-      </div>
+      </Stack>
 
       {/* Quick actions — start the common daily tasks in one click. Each is gated by
           the permission that makes it meaningful; the row hides if none apply. */}

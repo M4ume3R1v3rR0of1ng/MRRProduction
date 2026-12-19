@@ -754,7 +754,7 @@ export default function OwnerConsole({ user, lang = "en" }) {
               {/* Name on one line, email under it. minWidth 0 lets this column
                   shrink and the email wrap, so the Revoke button stays inside
                   the row on a phone instead of being pushed past the card. */}
-              <div style={{ flex: "1 1 auto", minWidth: 0 }}>
+              <Stack gap={0} style={{ flex: "1 1 auto", minWidth: 0 }}>
                 <div>
                   <Text as="span" weight="bold" color={C.navy}>
                     {a.full_name || a.email}
@@ -774,7 +774,7 @@ export default function OwnerConsole({ user, lang = "en" }) {
                 <Muted as="div" size="sm" style={{ overflowWrap: "anywhere" }}>
                   {a.email}
                 </Muted>
-              </div>
+              </Stack>
               <Btn
                 v="outline"
                 sz="sm"
