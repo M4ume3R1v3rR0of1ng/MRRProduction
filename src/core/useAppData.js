@@ -615,12 +615,22 @@ export function useAppData() {
           (async () => {
             const settingsKey = groupById(groupId)?.settingsKey;
             if (!settingsKey) return;
+            // Scoped to the active company explicitly, like acculynx_config above. A
+            // platform admin's RLS reads EVERY company's row for this key, so once a
+            // second company had saved its rules maybeSingle() errored, the error was
+            // swallowed, and the switches came back off after every save.
+            if (!activeCompanyId) return;
             const { data, error } = await supabase
               .from("settings")
               .select("value")
               .eq("key", settingsKey)
+              .eq("company_id", activeCompanyId)
               .maybeSingle();
-            if (!error && data?.value) {
+            if (error) {
+              console.error(`Failed to load ${groupId} automation prefs:`, error);
+              return;
+            }
+            if (data?.value) {
               try {
                 setPrefs(mergePrefs(groupId, JSON.parse(data.value)));
               } catch (e) {
