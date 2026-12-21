@@ -7,6 +7,8 @@
 //
 // Every query is filtered by company_id by hand. RLS does not apply to this client.
 
+import { siblingJobsOnPo } from "../../../src/features/jobs/poCollisions.js";
+
 // The non-secret half lives in `settings` (every member can read it); the key itself
 // is in company_secrets, which no browser role is granted. Returns { skip } when this
 // company has nothing for us to do.
@@ -71,4 +73,26 @@ export async function loadReportContext(admin, companyId) {
     inv: inv || [],
     company: company || null,
   };
+}
+
+// What the OTHER jobs on the same AccuLynx job have already posted there, so
+// postJobExpense does not take a sibling crew's line for this job's own (see
+// findOurEarlierLine). Read on every post rather than trusted from the browser: the
+// browser's job list can be filtered or stale, and a missed sibling is exactly the
+// bug this exists to stop. A failed read returns [] — the guard then behaves as it
+// did before, which flags rather than double-books.
+export async function loadSiblingPostedAmounts(admin, companyId, job) {
+  if (!job?.id) return [];
+  const po = String(job.po ?? "").trim();
+  if (!po && !job.acculynx_job_id) return [];
+  let q = admin
+    .from("jobs")
+    .select("id, po, status, acculynx_job_id, acculynx_posted_amount")
+    .eq("company_id", companyId)
+    .neq("id", job.id)
+    .not("acculynx_posted_amount", "is", null);
+  q = job.acculynx_job_id && !po ? q.eq("acculynx_job_id", job.acculynx_job_id) : q.ilike("po", po);
+  const { data, error } = await q;
+  if (error || !Array.isArray(data)) return [];
+  return siblingJobsOnPo(job, data).map((j) => Number(j.acculynx_posted_amount));
 }

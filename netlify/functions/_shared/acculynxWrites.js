@@ -310,17 +310,31 @@ export function matchPriorExpense(prior, amount, expenseRef) {
 // cost changed after it posted (a correction, or a legacy line priced at today's
 // rate because it has no pull-time snapshot) would not match, and posting it would
 // put a second material line beside the first. Every line we post starts with the
-// same header, "Material Cost - {job name}", so that first line identifies the job;
-// a sibling job sharing the PO has a different name and is not mistaken for it.
+// same header, "Material Cost - {job name}", so that first line identifies the job.
+//
+// The header alone does NOT tell sibling jobs apart. Jobs built on one PO are named
+// after the AccuLynx job ("22580: A Hope Center"), so a second crew's job carries
+// exactly the first crew's header. Taken alone, completing the second job found the
+// first job's line, called it "ours at another amount", posted nothing and emailed
+// "change $1,502.59 to $137.64" (PO 22580, 2026-12-21). So each line a sibling
+// job has already posted, recognised by its amount, is set aside first: one line
+// per sibling, so a sibling of the same amount cannot hide this job's own line too.
 export const expenseHeaderOf = (text) =>
   String(text || "")
     .split("\n")[0]
     .trim();
 
-export function findOurEarlierLine(prior, paymentDescription) {
+export function findOurEarlierLine(prior, paymentDescription, siblingAmounts = []) {
   const header = expenseHeaderOf(paymentDescription);
   if (!header.startsWith("Material Cost - ")) return null;
-  return prior.find((p) => expenseHeaderOf(p.notes) === header) || null;
+  const candidates = prior.filter((p) => expenseHeaderOf(p.notes) === header);
+  for (const raw of siblingAmounts) {
+    const amt = Number(raw);
+    if (!Number.isFinite(amt)) continue;
+    const i = candidates.findIndex((p) => Math.abs(Number(p.amount) - amt) < 0.005);
+    if (i !== -1) candidates.splice(i, 1);
+  }
+  return candidates[0] || null;
 }
 
 // ── Post the material cost as an Additional Job Expense ──────────────────────
@@ -339,6 +353,9 @@ export async function postJobExpense(
     paidTo,
     accountTypeName,
     paymentDate,
+    // What other Steadwerk jobs on this AccuLynx job have already posted. See
+    // findOurEarlierLine.
+    siblingAmounts = [],
   } = {},
 ) {
   const amount = Math.round(Number(totalMaterialCost) * 100) / 100;
@@ -376,7 +393,7 @@ export async function postJobExpense(
     };
   }
 
-  const earlier = prior ? findOurEarlierLine(prior, paymentDescription) : null;
+  const earlier = prior ? findOurEarlierLine(prior, paymentDescription, siblingAmounts) : null;
   if (earlier) {
     const priorAmount = Math.round(Number(earlier.amount) * 100) / 100;
     // Not posted, and not a failure to retry: AccuLynx has this job's cost, just not

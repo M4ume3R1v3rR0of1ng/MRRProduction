@@ -28,7 +28,11 @@
 //      ACCULYNX_API_KEY (legacy fallback for maumee-river-roofing only).
 
 import { adminClient } from "./_shared/tenant.js";
-import { loadAccuLynxConfig, loadReportContext } from "./_shared/acculynxCompany.js";
+import {
+  loadAccuLynxConfig,
+  loadReportContext,
+  loadSiblingPostedAmounts,
+} from "./_shared/acculynxCompany.js";
 import {
   postJobExpense,
   resolveAccuLynxJobId,
@@ -101,7 +105,7 @@ export async function writeBack(admin, jobId, fields) {
 // already happened, and it is the only thing standing between this cron and a
 // folder full of duplicates. The cost, by contrast, must stay retriable: the usual
 // failure is a filed report and a refused expense.
-async function syncOneJob({ apiKey, config, job, ctx }) {
+async function syncOneJob({ admin, apiKey, config, job, ctx }) {
   const { amount, lineItems, paymentDescription } = buildCostPayload(
     job,
     ctx.users,
@@ -156,6 +160,8 @@ async function syncOneJob({ apiKey, config, job, ctx }) {
       ? { ok: true, skipped: true, message: "Cost was already posted." }
       : amount > 0
         ? await postJobExpense(apiKey, {
+            // Sibling jobs on this PO share our expense header; see findOurEarlierLine.
+            siblingAmounts: await loadSiblingPostedAmounts(admin, job.company_id, job),
             acculynxJobId,
             poNumber,
             paymentDescription,
@@ -324,6 +330,7 @@ async function runRetries(admin, now) {
     let result;
     try {
       result = await syncOneJob({
+        admin,
         apiKey: tenant.apiKey,
         config: tenant.config,
         job,

@@ -19,7 +19,7 @@ import {
   uploadJobDocument,
 } from "./_shared/acculynxWrites.js";
 import { withSentry } from "./_shared/sentry.js";
-import { loadReportContext } from "./_shared/acculynxCompany.js";
+import { loadReportContext, loadSiblingPostedAmounts } from "./_shared/acculynxCompany.js";
 import { planCorrectionNotice } from "./_shared/acculynxCorrection.js";
 import { flagOutOfDate } from "./_shared/acculynxOutOfDate.js";
 
@@ -268,7 +268,20 @@ const rawHandler = async (event) => {
     }
 
     // ── Default action: record material costs on the AccuLynx job ──
+    // Sibling jobs on the same PO share this job's expense header, so tell the
+    // guard which lines are theirs. Read from the database, never from the body.
+    let siblingAmounts = [];
+    if (body.jobId) {
+      const { data: self } = await admin
+        .from("jobs")
+        .select("id, po, acculynx_job_id")
+        .eq("id", body.jobId)
+        .eq("company_id", caller.companyId)
+        .maybeSingle();
+      if (self) siblingAmounts = await loadSiblingPostedAmounts(admin, caller.companyId, self);
+    }
     const expense = await postJobExpense(apiKey, {
+      siblingAmounts,
       acculynxJobId: body.acculynxJobId || null,
       poNumber: body.poNumber || null,
       paymentDescription: body.paymentDescription,

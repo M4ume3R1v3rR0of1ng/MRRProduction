@@ -199,6 +199,60 @@ describe("findOurEarlierLine", () => {
   it("ignores descriptions that are not ours", () => {
     expect(findOurEarlierLine(prior, "Dumpster")).toBeNull();
   });
+
+  // PO 22580: two crews' jobs both named after the AccuLynx job. Completing the
+  // second found the first's $1,502.59 line and emailed "change it to $137.64".
+  const shared = [{ amount: 1502.59, notes: "Material Cost - 22580: A Hope Center\n..." }];
+  const second = "Material Cost - 22580: A Hope Center\n$128.64 + tax = $137.64";
+
+  it("does not take a same-named sibling's line for this job's", () => {
+    expect(findOurEarlierLine(shared, second, [1502.59])).toBeNull();
+  });
+  it("still finds this job's own line beside a same-named sibling's", () => {
+    const both = [...shared, { amount: 90.1, notes: "Material Cost - 22580: A Hope Center\n..." }];
+    expect(findOurEarlierLine(both, second, [1502.59]).amount).toBe(90.1);
+  });
+  it("sets aside one line per sibling, not every line of that amount", () => {
+    const twins = [...shared, { ...shared[0] }];
+    expect(findOurEarlierLine(twins, second, [1502.59]).amount).toBe(1502.59);
+  });
+  it("behaves as before when no sibling has posted", () => {
+    expect(findOurEarlierLine(shared, second).amount).toBe(1502.59);
+  });
+});
+
+describe("postJobExpense on a PO a sibling job already posted to", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("posts this job's cost instead of flagging a conflict", async () => {
+    const fetchMock = vi.fn(async (url, opts) => {
+      const u = String(url);
+      if (u.endsWith("/payments") && !opts?.method) {
+        return {
+          ok: true,
+          json: async () => ({
+            additionalExpenses: {
+              payments: [{ amount: 1502.59, notes: "Material Cost - 22580: A Hope Center\nold" }],
+            },
+          }),
+        };
+      }
+      // Anything past the guard means a post was attempted, which is what we want.
+      throw new Error(`reached ${opts?.method || "GET"} ${u}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const r = await postJobExpense("k", {
+      acculynxJobId: "ax1",
+      poNumber: "22580",
+      paymentDescription: "Material Cost - 22580: A Hope Center\n$128.64 + tax = $137.64",
+      totalMaterialCost: 137.64,
+      lineItems: [],
+      siblingAmounts: [1502.59],
+    }).catch((e) => ({ threw: e.message }));
+    expect(r.conflict).toBeUndefined();
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(1);
+  });
 });
 
 describe("postJobExpense with our line already there at another amount", () => {
