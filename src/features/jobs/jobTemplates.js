@@ -58,11 +58,17 @@ export const resolveDefaultTemplates = (inv = []) =>
 
 // Returns the saved templates array, or null when none have been saved yet
 // (callers fall back to resolveDefaultTemplates).
-export async function fetchJobTemplates() {
+//
+// Scoped to `companyId` explicitly: a platform admin's RLS reads every company's
+// 'job_templates' row, and two rows make maybeSingle() fail. Without a company
+// there is nothing to read, so the built-in starters are used.
+export async function fetchJobTemplates(companyId) {
+  if (!companyId) return null;
   const { data, error } = await supabase
     .from("settings")
     .select("value")
     .eq("key", "job_templates")
+    .eq("company_id", companyId)
     .maybeSingle();
   if (error) throw error;
   if (!data?.value) return null;

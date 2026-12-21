@@ -54,6 +54,7 @@ export default function InventoryView({
   setJobs,
   users,
   user,
+  companyId = null,
   perms,
   inventorySearchQuery,
   setInventorySearchQuery,
@@ -296,6 +297,7 @@ export default function InventoryView({
           jobs={jobs}
           users={users}
           user={user}
+          companyId={companyId}
           perms={perms}
           lang={lang}
           fetchLiveBatches={fetchLiveBatches}
@@ -604,7 +606,12 @@ export default function InventoryView({
 
       {/* ── JOB MATERIAL TEMPLATES MANAGER ── */}
       {modal === "tpl" && (
-        <JobTemplatesModal inv={inv} lang={lang} onClose={() => setModal(null)} />
+        <JobTemplatesModal
+          inv={inv}
+          companyId={companyId}
+          lang={lang}
+          onClose={() => setModal(null)}
+        />
       )}
 
       {modal === "bulk" && perms.inv_bulk_receive && (

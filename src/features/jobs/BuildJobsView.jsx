@@ -368,7 +368,7 @@ export default function BuildJobs({
     let cancelled = false;
     (async () => {
       try {
-        const saved = await fetchJobTemplates();
+        const saved = await fetchJobTemplates(company?.id);
         if (!cancelled && saved) setSavedTemplates(saved);
       } catch (err) {
         console.error("Failed to load job templates:", err);
@@ -377,7 +377,7 @@ export default function BuildJobs({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [company?.id]);
   const jobTemplates = savedTemplates || resolveDefaultTemplates(inv);
 
   // Apply a material template: resolve each entry against live inventory and

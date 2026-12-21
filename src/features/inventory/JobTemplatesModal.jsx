@@ -65,7 +65,7 @@ export const selectableMaterials = (inv, chosen, query) =>
       !chosen.some((t) => t.iid === i.id),
   );
 
-export default function JobTemplatesModal({ inv = [], onClose, lang = "en" }) {
+export default function JobTemplatesModal({ inv = [], companyId = null, onClose, lang = "en" }) {
   const [tpls, setTpls] = useState([]);
   const [editing, setEditing] = useState(null); // the template being edited
   const [srch, setSrch] = useState("");
@@ -81,7 +81,7 @@ export default function JobTemplatesModal({ inv = [], onClose, lang = "en" }) {
     let live = true;
     (async () => {
       try {
-        const saved = await fetchJobTemplates();
+        const saved = await fetchJobTemplates(companyId);
         if (live) setTpls(saved || resolveDefaultTemplates(inv));
       } catch (err) {
         if (!live) return;

@@ -72,6 +72,7 @@ export default function InventoryCountTab({
   jobs = [],
   users = [],
   user,
+  companyId = null,
   perms,
   lang = "en",
   fetchLiveBatches,
@@ -112,9 +113,22 @@ export default function InventoryCountTab({
       try {
         // Both in parallel. The cadence decides which period the sheet opens on,
         // so rendering before it arrives would show the wrong sheet first.
+        // Both scoped to the active company explicitly. A platform admin's RLS reads
+        // every company's rows: counts from other companies would mix into this
+        // sheet, and two cadence rows make maybeSingle() fail back to monthly.
+        if (!companyId) throw new Error("No active company.");
         const [countsRes, cadenceRes] = await Promise.all([
-          supabase.from("inventory_counts").select("*").order("period", { ascending: false }),
-          supabase.from("settings").select("value").eq("key", CADENCE_SETTING_KEY).maybeSingle(),
+          supabase
+            .from("inventory_counts")
+            .select("*")
+            .eq("company_id", companyId)
+            .order("period", { ascending: false }),
+          supabase
+            .from("settings")
+            .select("value")
+            .eq("key", CADENCE_SETTING_KEY)
+            .eq("company_id", companyId)
+            .maybeSingle(),
         ]);
         if (countsRes.error) throw countsRes.error;
         if (!cancelled) {
@@ -147,7 +161,7 @@ export default function InventoryCountTab({
     return () => {
       cancelled = true;
     };
-  }, [retryTick]);
+  }, [retryTick, companyId]);
 
   const countRow = useMemo(() => counts.find((c) => c.period === period) || null, [counts, period]);
   // The most recent CLOSED count ending before this period starts, at whatever

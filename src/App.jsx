@@ -1185,6 +1185,7 @@ export default function App() {
                         setJobs={app.setJobs}
                         users={app.users}
                         user={app.curUser}
+                        companyId={app.company?.id || null}
                         perms={app.userPerms}
                         inventorySearchQuery={inventorySearchQuery}
                         setInventorySearchQuery={setInventorySearchQuery}
