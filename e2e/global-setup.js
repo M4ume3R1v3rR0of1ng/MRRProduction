@@ -24,13 +24,27 @@ export default async function globalSetup() {
   const { url, anonKey, serviceKey } = loadSupabaseEnv();
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
 
-  // Leftovers from a previous run that crashed before teardown ran.
-  const { data: stale } = await admin
+  // Leftovers from a previous run that crashed, or was cancelled by a newer push
+  // (cancel-in-progress in e2e.yml), before teardown ran.
+  //
+  // The delete's result used to be ignored. When it failed, the insert below hit
+  // "duplicate key ... companies_slug_key" instead, which says nothing about why,
+  // and every run from 2026-12-01 failed that way. Stop on the real reason.
+  const { data: stale, error: staleErr } = await admin
     .from("companies")
     .select("id")
     .eq("slug", TEST_SLUG)
     .maybeSingle();
-  if (stale) await admin.from("companies").delete().eq("id", stale.id);
+  if (staleErr) throw staleErr;
+  if (stale) {
+    const { error: delErr } = await admin.from("companies").delete().eq("id", stale.id);
+    if (delErr) {
+      throw new Error(
+        `Could not remove the leftover ${TEST_SLUG} company from an earlier run: ` +
+          `${delErr.message}${delErr.details ? ` (${delErr.details})` : ""}`,
+      );
+    }
+  }
 
   const { data: company, error: companyErr } = await admin
     .from("companies")
