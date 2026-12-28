@@ -62,6 +62,7 @@ import { US_STATES, stateByCode } from "./salesTax";
 import AnvilProSettings from "./AnvilProSettings";
 import WeatherLocationSettings from "./WeatherLocationSettings";
 import CompanyAlertsSettings from "./CompanyAlertsSettings";
+import PushStatusCard from "./PushStatusCard";
 import {
   AUTOMATION_GROUPS,
   automationsForGroup,
@@ -764,6 +765,7 @@ export default function SettingsView({
       {/* ── PANEL: Automations ────────────────────────────────────────── */}
       {currentTab === "Automations" && (
         <>
+          <PushStatusCard t={t} email={currentUser?.email} />
           {AUTOMATION_GROUPS.map((group) => (
             <Card pad="lg" key={group.id} style={{ marginBottom: 20 }}>
               <SectionTitle
