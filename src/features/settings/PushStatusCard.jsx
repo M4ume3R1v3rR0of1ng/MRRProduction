@@ -47,8 +47,12 @@ export default function PushStatusCard({ t }) {
 
       <Stack gap={3} align="flex-start">
         <Callout tone={TONE[status.state] || "info"} style={{ alignSelf: "stretch" }}>
-          <strong>{t.stPushThisPhone}</strong> {label}
-          {detail && <div style={{ marginTop: 4 }}>{detail}</div>}
+          <Stack gap={1}>
+            <span>
+              <strong>{t.stPushThisPhone}</strong> {label}
+            </span>
+            {detail && <span>{detail}</span>}
+          </Stack>
         </Callout>
         {status.state !== "registered" && (
           <Btn v="outline" sz="sm" onClick={() => retryPushRegistration()}>

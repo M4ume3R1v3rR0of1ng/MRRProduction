@@ -20,6 +20,32 @@ const TEST_SLUG = "zz-e2e-test";
 
 const newPassword = () => `Test-${Math.random().toString(36).slice(2)}-9xQ!`;
 
+// The auth users a cancelled run created and never deleted. Only accounts this
+// file makes are touched: members of the test company whose address has the
+// e2e-…@example.invalid shape seed() gives them. A real person who joined the
+// test company is left alone.
+const TEST_EMAIL = /^e2e-[\w-]+@example\.invalid$/i;
+async function removeLeftoverTestUsers(admin, companyId) {
+  const { data: mems, error } = await admin
+    .from("memberships")
+    .select("user_id")
+    .eq("company_id", companyId);
+  if (error) throw error;
+  const ids = (mems || []).map((m) => m.user_id);
+  if (ids.length === 0) return;
+  const { data: profs, error: profErr } = await admin
+    .from("profiles")
+    .select("id, email")
+    .in("id", ids);
+  if (profErr) throw profErr;
+  for (const p of profs || []) {
+    if (TEST_EMAIL.test(String(p.email || ""))) {
+      const { error: delErr } = await admin.auth.admin.deleteUser(p.id);
+      if (delErr) throw delErr;
+    }
+  }
+}
+
 export default async function globalSetup() {
   const { url, anonKey, serviceKey } = loadSupabaseEnv();
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
@@ -37,6 +63,15 @@ export default async function globalSetup() {
     .maybeSingle();
   if (staleErr) throw staleErr;
   if (stale) {
+    await removeLeftoverTestUsers(admin, stale.id);
+    // A profile whose active company is this one blocks the delete
+    // (profiles_active_company_id_fkey has no ON DELETE). Anyone still pointing
+    // here is only asked to pick a company at their next sign-in.
+    const { error: unpointErr } = await admin
+      .from("profiles")
+      .update({ active_company_id: null })
+      .eq("active_company_id", stale.id);
+    if (unpointErr) throw unpointErr;
     const { error: delErr } = await admin.from("companies").delete().eq("id", stale.id);
     if (delErr) {
       throw new Error(
