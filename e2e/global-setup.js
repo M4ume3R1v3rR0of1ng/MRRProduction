@@ -23,27 +23,23 @@ const newPassword = () => `Test-${Math.random().toString(36).slice(2)}-9xQ!`;
 // The auth users a cancelled run created and never deleted. Only accounts this
 // file makes are touched: members of the test company whose address has the
 // e2e-…@example.invalid shape seed() gives them. A real person who joined the
-// test company is left alone.
+// test company is left alone. Read BEFORE the company goes, because its
+// memberships go with it.
 const TEST_EMAIL = /^e2e-[\w-]+@example\.invalid$/i;
-async function removeLeftoverTestUsers(admin, companyId) {
+async function leftoverTestUserIds(admin, companyId) {
   const { data: mems, error } = await admin
     .from("memberships")
     .select("user_id")
     .eq("company_id", companyId);
   if (error) throw error;
   const ids = (mems || []).map((m) => m.user_id);
-  if (ids.length === 0) return;
+  if (ids.length === 0) return [];
   const { data: profs, error: profErr } = await admin
     .from("profiles")
     .select("id, email")
     .in("id", ids);
   if (profErr) throw profErr;
-  for (const p of profs || []) {
-    if (TEST_EMAIL.test(String(p.email || ""))) {
-      const { error: delErr } = await admin.auth.admin.deleteUser(p.id);
-      if (delErr) throw delErr;
-    }
-  }
+  return (profs || []).filter((p) => TEST_EMAIL.test(String(p.email || ""))).map((p) => p.id);
 }
 
 export default async function globalSetup() {
@@ -63,7 +59,7 @@ export default async function globalSetup() {
     .maybeSingle();
   if (staleErr) throw staleErr;
   if (stale) {
-    await removeLeftoverTestUsers(admin, stale.id);
+    const leftoverUsers = await leftoverTestUserIds(admin, stale.id);
     // A profile whose active company is this one blocks the delete
     // (profiles_active_company_id_fkey has no ON DELETE). Anyone still pointing
     // here is only asked to pick a company at their next sign-in.
@@ -78,6 +74,14 @@ export default async function globalSetup() {
         `Could not remove the leftover ${TEST_SLUG} company from an earlier run: ` +
           `${delErr.message}${delErr.details ? ` (${delErr.details})` : ""}`,
       );
+    }
+    // After the company, whose cascade removes what its users made inside it. A user
+    // that still cannot go is only a stray account at a fake address; each run
+    // makes new ones, so it never blocks the next run.
+    for (const id of leftoverUsers) {
+      const { error: userErr } = await admin.auth.admin.deleteUser(id);
+      if (userErr)
+        console.warn(`e2e setup: leftover test user ${id} not removed: ${userErr.message}`);
     }
   }
 
