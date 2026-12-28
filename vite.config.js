@@ -249,6 +249,6 @@ export default defineConfig({
     // Netlify functions are covered too. The AccuLynx expense-notes cap is exactly
     // the fiddly boundary arithmetic that belongs under test, and it lives in
     // netlify/functions/_shared rather than src.
-    include: ["src/**/*.test.{js,jsx}", "netlify/**/*.test.js"],
+    include: ["src/**/*.test.{js,jsx}", "netlify/**/*.test.js", "tools/**/*.test.js"],
   },
 });
