@@ -765,7 +765,7 @@ export default function SettingsView({
       {/* ── PANEL: Automations ────────────────────────────────────────── */}
       {currentTab === "Automations" && (
         <>
-          <PushStatusCard t={t} email={currentUser?.email} />
+          <PushStatusCard t={t} />
           {AUTOMATION_GROUPS.map((group) => (
             <Card pad="lg" key={group.id} style={{ marginBottom: 20 }}>
               <SectionTitle
