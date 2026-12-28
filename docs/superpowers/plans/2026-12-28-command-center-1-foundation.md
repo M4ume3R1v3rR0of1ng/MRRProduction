@@ -2,206 +2,136 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A private, phone-installable dashboard where crashes (Sentry) and failing checks (GitHub Actions) arrive as findings, an agent prepares a fix pull request for each, and one tap merges it and sends it to TestFlight.
+**Goal:** A private Claude artifact where crashes (Sentry) and failing checks (GitHub Actions) arrive with an agent-prepared fix PR, and one tap merges it and sends it to TestFlight.
 
-**Architecture:** A new private repo, `steadwerk-command-center`: a Vite + React dashboard and Netlify Functions (the API and the scheduled watchers) on its own Netlify site, with its own Supabase project for auth and data. The fix agent is a GitHub Actions workflow in the same repo that checks out the Steadwerk repo, runs the Claude Code action, opens a PR against Steadwerk `main`, and reports back. The browser never talks to the database directly; every call goes through a function that checks the owner's session.
+**Architecture:** GitHub is the record: agent fixes are PRs labelled `agent-fix`, fix-less findings are issues labelled `agent-finding`, each with a hidden source key. A Claude Code cloud task ("Watch and fix") runs on a schedule against the Steadwerk repo. The dashboard is an artifact that reads and acts through the owner's claude.ai connectors (GitHub, Sentry, Claude Code Remote). Its decision logic lives in one tested module in the Steadwerk repo and is published with the page.
 
-**Tech Stack:** React 19, Vite 8, Vitest 5, `@supabase/supabase-js` 2, Netlify Functions (Node 22, ESM, scheduled functions), GitHub REST API, Sentry REST API, `anthropics/claude-code-action@v1`.
+**Tech Stack:** Plain HTML + ES modules (no build step), Vitest 5 for the logic module, claude.ai artifact capabilities `mcp`, `db`, `ui`; Claude Code cloud scheduled tasks; GitHub CLI for setup.
 
-**Spec:** `docs/superpowers/specs/2026-12-28-agentic-dashboard-design.md` (in the Steadwerk repo).
+**Spec:** `docs/superpowers/specs/2026-12-28-agentic-dashboard-design.md`
 
-**Later plans (not in this one):** 2 Code scan + Ideas agents; 3 Inbox (Gmail + Google Chat for kindja@maumeeriverroofing.com); 4 Phone notifications (Web Push).
+**Later plans:** 2 Code scan + Ideas (with Build this); 3 Inbox (Gmail).
 
 ## Global Constraints
 
-- Nothing reaches Steadwerk `main`, Netlify or TestFlight without the owner pressing Approve.
-- One user only: `OWNER_EMAIL=kindja@maumeeriverroofing.com`, signed in with a second factor (session `aal` = `aal2`). Everyone else gets 403.
-- No credential is added to the Steadwerk repo's Netlify site or app. GitHub, Sentry, Anthropic and Supabase service keys live only in the Command Center's Netlify env and GitHub Actions secrets.
-- Agent fixes are PRs against Steadwerk `main`; Approve squash-merges.
-- iOS paths (copied from Steadwerk `.github/workflows/ios-build.yml`): `src/**`, `ios/**`, `public/**`, `index.html`, `package.json`, `package-lock.json`, `capacitor.config.json`, `vite.config.js`, `.env.ios`, `.github/workflows/ios-build.yml`.
+- Nothing reaches `main`, Netlify or TestFlight without the owner pressing Approve.
+- Artifact read mode stays `owner`. No token, key or secret in the page or the repo.
+- Agent fixes: branch `agent/<source key slug>`, PR labelled `agent-fix`, never a push to `main`. Approve squash-merges.
+- Source key in every agent PR/issue body: `<!-- agent-source: <key> -->`, keys `sentry:<id>`, `check:<workflow>:<sha>`, `scan:<path>:<hash>`, `mail:<id>`.
+- Labels: `agent-fix`, `agent-finding`, `agent-idea`, `agent-rejected`, `build-this`, `testflight-owed`. Feed: comments on the pinned issue `Command Center log`.
+- iOS paths: `src/**`, `ios/**`, `public/**`, `index.html`, `package.json`, `package-lock.json`, `capacitor.config.json`, `vite.config.js`, `.env.ios`, `.github/workflows/ios-build.yml`.
 - Never dispatch `ios-build.yml` while another `ios-build.yml` run is queued or in progress.
-- Monthly Claude spend limit: `$100` default, stored in `settings.monthly_limit_usd`; agents pause at 100%.
-- Look: direction A, "command center" (dark, dense): tiles row, approval queue, live feed, left nav; stacks to one column under 720px. Mockup: Steadwerk repo `.superpowers/brainstorm/*/content/layout.html`, card A.
+- Default schedule: Watch and fix every 2 hours. One "Pause all agents" switch; Approve still works while paused.
+- Look: direction A (dark, dense; tiles, approval queue, feed, left nav), one column under 720px. Mockup: `.superpowers/brainstorm/*/content/layout.html`, card A.
+- Connector tool names and arguments are read with `describeTool` or a real read call, never guessed.
 
 ## Review Focus
 
-1. **Approve pressed twice** (double tap, two devices) → merges once, dispatches TestFlight once. Pinned in Task 5.
-2. **PR not mergeable at Approve time** (conflict, or a required check failing) → refused with the reason shown; nothing dispatched. Pinned in Task 5.
-3. **No Mac available** (`ios-build` cancelled with "not acquired by Runner") → the finding shows "waiting for a Mac" and is re-dispatched later, never "failed". Pinned in Tasks 5 and 6.
-4. **The same Sentry issue every 30 minutes** → one finding with a rising count; a resolved issue that comes back reopens it. Pinned in Task 3.
-5. **Signed in without a second factor, or as any other account** → 403 and no data. Pinned in Task 2.
+1. **Approve pressed twice** (double tap, phone and desktop) → one merge, at most one TestFlight dispatch. Pinned in Task 2 and Task 5.
+2. **PR not mergeable or checks failing at Approve** → refused with the reason, nothing merged. Pinned in Task 2.
+3. **No Mac available** (run cancelled, "was not acquired by Runner") → "waiting for a Mac", PR back to `testflight-owed`, retried later; never "failed". Pinned in Tasks 2 and 3.
+4. **The same crash seen on every run** → one PR, not one per run; a rejected one is not proposed again unless Sentry marks it regressed. Pinned in Task 3.
+5. **The agent silently stops** (task deleted, failing, or paused and forgotten) → red banner. Pinned in Task 2 and Task 4.
 
-## File Structure (new repo `steadwerk-command-center`)
+## File Structure (in the Steadwerk repo)
 
 ```
-package.json, vite.config.js, netlify.toml, index.html, .env.example
-public/manifest.webmanifest, public/icon-192.png, public/icon-512.png
-supabase/01_schema.sql                      tables, RLS on with no policies
-netlify/functions/_lib/http.js              json(), HttpError, handler wrapper
-netlify/functions/_lib/auth.js              requireOwner()
-netlify/functions/_lib/db.js                adminClient()
-netlify/functions/_lib/findings.js          upsertFinding(), transition()
-netlify/functions/_lib/sentry.js            listIssues()
-netlify/functions/_lib/github.js            PR, merge, dispatch, run queries
-netlify/functions/_lib/iosPaths.js          touchesIos()
-netlify/functions/_lib/budget.js            monthSpend(), canSpend()
-netlify/functions/_lib/agent.js             requestFix()
-netlify/functions/api-overview.js           GET dashboard data
-netlify/functions/api-approve.js            POST approve
-netlify/functions/api-reject.js             POST reject
-netlify/functions/api-settings.js           GET/POST limit
-netlify/functions/agent-callback.js         POST from the fix workflow (HMAC)
-netlify/functions/crash-watch.js            scheduled */30
-netlify/functions/check-watch.js            scheduled */10
-netlify/functions/ship-pending.js           scheduled */5
-.github/workflows/fix-agent.yml             repository_dispatch "prepare-fix"
-src/main.jsx, src/App.jsx, src/api.js, src/auth/SignIn.jsx
-src/theme.css                               direction A tokens
-src/views/Overview.jsx, src/views/Findings.jsx, src/views/Builds.jsx
-src/components/Tiles.jsx, ApprovalItem.jsx, Feed.jsx, Nav.jsx
-tests mirror each _lib file and component: *.test.js(x) beside it
+tools/command-center/logic.js          pure decisions, no I/O
+tools/command-center/logic.test.js
+tools/command-center/connectors.js     thin wrappers over claude.use("mcp")
+tools/command-center/index.html        the page, direction A styles, views
+tools/command-center/app.js            wiring: load data, render, actions
+docs/agents/watch-and-fix.md           the agent's instructions (versioned)
 ```
 
 ---
 
-### Task 1: Repo, site, database, and the deploy skeleton
+### Task 1: Connect the services and prepare GitHub
+
+**Files:** none in the repo (setup), plus a note of the verified tool names at the top of `tools/command-center/connectors.js` in Task 4.
+
+- [ ] **Step 1 (owner):** In claude.ai → Settings → Connectors, add **GitHub** (access to `M4ume3R1v3rR0of1ng/MRRProduction`) and **Sentry** (the Steadwerk org). Gmail and Claude Code Remote are already connected.
+- [ ] **Step 2:** In a session where those connectors are visible, list their tools and record for each need below the exact tool name and argument shape (from `describeTool` or one real read): list PRs by label; get a PR with mergeable state and changed files; list check runs for a commit; merge a PR (squash); add/remove labels; comment; close a PR/issue; list workflow runs for `ios-build.yml`; read a run's annotations; dispatch a workflow with inputs; list Sentry unresolved issues with regressed status. Any need with no tool is reported to the owner before Task 4, not worked around.
+- [ ] **Step 3:** With `gh`, create the six labels and the issue `Command Center log` (pinned).
+- [ ] **Step 4 (owner):** Set up a Claude Code cloud environment for `MRRProduction` with `SENTRY_AUTH_TOKEN` (read-only, the Steadwerk project) and GitHub access that can push branches and open PRs.
+
+### Task 2: The decision logic
 
 **Files:**
-- Create: everything under "repo setup" above except `_lib/*` beyond `http.js`/`db.js`, and `supabase/01_schema.sql`.
+- Create: `tools/command-center/logic.js`, `tools/command-center/logic.test.js`
 
-**Interfaces:**
-- Produces: `adminClient(): SupabaseClient` (service role, `persistSession:false`) in `_lib/db.js`; `json(status, body)`, `class HttpError(status, message)`, `wrap(fn)` (catches `HttpError` → its status, anything else → 500 with message) in `_lib/http.js`.
-- Produces tables (in `supabase/01_schema.sql`):
-  - `findings(id uuid pk default gen_random_uuid(), kind text check in ('crash','check','bug','idea','inbox'), source_key text unique not null, title text not null, summary text, status text not null default 'new' check in ('new','fixing','ready','approving','waiting_for_mac','shipped','rejected','failed','no_fix'), count int not null default 1, pr_number int, pr_url text, needs_ios boolean not null default false, details jsonb not null default '{}', reject_reason text, created_at timestamptz default now(), updated_at timestamptz default now(), last_seen_at timestamptz default now())`
-  - `agent_runs(id uuid pk, agent text not null, finding_id uuid references findings on delete set null, started_at timestamptz default now(), finished_at timestamptz, ok boolean, note text, cost_usd numeric(10,4) not null default 0)`
-  - `settings(key text pk, value jsonb not null)` seeded with `('monthly_limit_usd', '100')`.
-  - RLS enabled on all three, no policies (service role only).
-
-- [ ] **Step 1:** Create the private GitHub repo `steadwerk-command-center` under the same owner as `MRRProduction` (`gh repo create --private`), clone it beside the Steadwerk folder, scaffold Vite + React, add Vitest, `@supabase/supabase-js`, `@netlify/functions`.
-- [ ] **Step 2 (owner):** Create a new Supabase project "steadwerk-command-center"; enable MFA (TOTP) in Auth settings; create the owner user `kindja@maumeeriverroofing.com`. Run `supabase/01_schema.sql` in its SQL editor.
-- [ ] **Step 3:** Create the Netlify site (`netlify sites:create`), link it, set env: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `OWNER_EMAIL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. Leave GitHub/Sentry/agent keys for their tasks.
-- [ ] **Step 4:** Test `wrap()`: an `HttpError(403,"x")` thrown inside returns `{statusCode:403, body:'{"error":"x"}'}`; a plain `Error("boom")` returns 500 with `"boom"`. Run `npx vitest run netlify/functions/_lib/http.test.js` → FAIL, implement, → PASS.
-- [ ] **Step 5:** `npm run build` succeeds; `netlify deploy --prod` serves the empty app. Commit and push.
-
-### Task 2: Owner-only access with a second factor
-
-**Files:**
-- Create: `netlify/functions/_lib/auth.js`, `auth.test.js`, `src/auth/SignIn.jsx`, `src/api.js`
-
-**Interfaces:**
-- Consumes: `adminClient`, `HttpError`.
-- Produces: `requireOwner(event, {admin, ownerEmail = process.env.OWNER_EMAIL}): Promise<{userId: string, email: string}>` — reads `Authorization: Bearer <token>`, `admin.auth.getUser(token)`, decodes the JWT payload for `aal`. Throws `HttpError(401)` with no/invalid token, `HttpError(403,"Not allowed")` for another email, `HttpError(403,"Second factor required")` when `aal !== 'aal2'`. Email compare is case-insensitive.
-- Produces (browser): `api(path, {method='GET', body}) : Promise<any>` in `src/api.js`, attaching the current session's access token, throwing `Error(body.error)` on non-2xx.
-
-- [ ] **Step 1: Write the failing tests** in `auth.test.js` with a stub `admin.auth.getUser` and hand-made JWTs (`header.base64url({aal}).sig`):
-  - `rejects a missing token` → 401
-  - `rejects another account` (`someone@else.com`, aal2) → 403 "Not allowed"
-  - `rejects the owner without a second factor` (aal1) → 403 "Second factor required"
-  - `accepts the owner with aal2, any letter case` (`Kindja@MaumeeRiverRoofing.com`) → `{userId, email}`
-- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
-- [ ] **Step 5:** `SignIn.jsx`: email + password, then enrol TOTP on first sign-in (show the QR from `supabase.auth.mfa.enroll`) or challenge/verify on later ones; only after `aal2` render `App`. Manually verify on the deployed site that the dashboard loads only after the code. Commit.
-
-### Task 3: Findings store and crash watch (Sentry)
-
-**Files:**
-- Create: `_lib/findings.js`, `_lib/findings.test.js`, `_lib/sentry.js`, `_lib/sentry.test.js`, `crash-watch.js`
-- Modify: `netlify.toml` (schedule)
-
-**Interfaces:**
-- Produces: `upsertFinding(admin, {kind, sourceKey, title, summary, details}): Promise<{finding, isNew: boolean, reopened: boolean}>` — new `source_key` inserts with status `new`; an existing one increments `count`, sets `last_seen_at`; if its status is `shipped` or `rejected` and `details.regressed === true`, sets status back to `new` and returns `reopened: true`.
-- Produces: `transition(admin, id, from: string[], to: string, patch = {}): Promise<object|null>` — one conditional `update ... where id = ? and status in (from)` returning the row, or `null` if no row matched (someone else moved it first). Every status change in later tasks goes through this.
-- Produces: `listIssues({token, org, project, fetch = globalThis.fetch}): Promise<Array<{id, shortId, title, count, permalink, isRegressed}>>` — GET `/api/0/projects/{org}/{project}/issues/?query=is:unresolved&statsPeriod=24h`.
-- Produces: `crash-watch` scheduled `*/30 * * * *`: for each issue, `upsertFinding({kind:'crash', sourceKey:'sentry:'+id, title, summary: count+' events in 24h', details:{permalink, shortId, regressed:isRegressed}})`; calls `requestFix(admin, finding, {github})` (Task 4) only when `isNew || reopened`; writes one `agent_runs` row (`agent:'crash-watch'`, `ok`, `note`).
-- Env: `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` (read the org/project from Steadwerk's Sentry DSN setup).
-
-- [ ] **Step 1: Write the failing tests** (`findings.test.js`, against a small in-memory fake of the `from().select/insert/update` chain):
-  - `the same issue twice is one finding with count 2` → second call `isNew:false`, `count:2`
-  - `a shipped issue that regresses reopens` → status `new`, `reopened:true`
-  - `transition only moves from an allowed status` → `transition(id,['ready'],'approving')` on a `new` row returns `null` and leaves it `new`
-- [ ] **Step 2: Write the failing test** (`sentry.test.js`): stubbed fetch returning two issues → mapped shape, `isRegressed` from `substatus === 'regressed'`; non-2xx → throws with Sentry's status.
-- [ ] **Step 3:** Run → FAIL. **Step 4:** Implement both. **Step 5:** Run → PASS.
-- [ ] **Step 6:** Wire `crash-watch.js` + schedule; deploy; trigger once with `netlify functions:invoke crash-watch`; confirm Steadwerk's current unresolved issues appear in `findings`. Commit.
-
-### Task 4: The fix agent (prepares a PR) and its spend limit
-
-**Files:**
-- Create: `_lib/budget.js`, `_lib/budget.test.js`, `_lib/agent.js`, `_lib/agent.test.js`, `agent-callback.js`, `agent-callback.test.js`, `.github/workflows/fix-agent.yml`, `api-settings.js`
-
-**Interfaces:**
-- Produces: `monthSpend(admin, now = new Date()): Promise<number>` (sum of `agent_runs.cost_usd` since the 1st, UTC); `canSpend(admin, now): Promise<{ok: boolean, spent: number, limit: number}>` (`ok` when `spent < limit`).
-- Produces: `requestFix(admin, finding, {github, now}): Promise<'dispatched'|'paused'|'skipped'>` — `paused` (writes an `agent_runs` row `ok:false, note:'Paused: monthly limit reached'`) when `!canSpend`; `skipped` unless status is `new`; otherwise `transition(['new'],'fixing')` then `github.repositoryDispatch(COMMAND_CENTER_REPO, 'prepare-fix', {finding_id, kind, title, summary, details})` (Task 5 defines `repositoryDispatch`; this task adds it to `github.js` first if Task 5 has not run).
-- Produces: `agent-callback` POST, body `{finding_id, ok, pr_number?, pr_url?, cost_usd, note}`, header `X-Signature: sha256=<hex HMAC of raw body with AGENT_CALLBACK_SECRET>`; bad signature → 401. `ok && pr_number` → `transition(['fixing'],'ready',{pr_number, pr_url, needs_ios})` where `needs_ios = touchesIos(files of the PR)` (Task 5's `iosPaths.js`, fetched via `github.prFiles`); `ok && !pr_number` → `no_fix` (the agent found the cause is not in the code); `!ok` → `failed`. Always inserts the `agent_runs` row with `cost_usd`.
-- Produces workflow `fix-agent.yml`: `on: repository_dispatch: types: [prepare-fix]`; checks out `M4ume3R1v3rR0of1ng/MRRProduction` with `STEADWERK_TOKEN`; runs `anthropics/claude-code-action@v1` with `ANTHROPIC_API_KEY` and a prompt that: reads CLAUDE.md, investigates the finding, writes a failing test then the fix, runs `npm test`, `npm run lint`, `npm run format:check`, `npm run check:styles`, pushes branch `agent/fix-<finding_id first 8>`, opens a PR whose body explains the cause and fix in plain English, and never pushes to `main`. A final step posts the callback with the PR number and the action's reported `total_cost_usd`.
-- `api-settings`: GET `{monthly_limit_usd, spent}`; POST `{monthly_limit_usd: number > 0}`; both behind `requireOwner`.
+**Interfaces (Produces, all pure):**
+- `sourceKeyOf(body: string): string | null` — the `agent-source` value.
+- `touchesIos(files: string[]): boolean` — Global Constraints list.
+- `approveDecision({pr, checks, iosBusy}): {ok: false, reason: string} | {ok: true, after: 'dispatch' | 'owe' | 'none'}` — `pr: {state, merged, mergeable, files}`, `checks: Array<{conclusion}>`; refuse "Already merged" when `merged`, "Has a merge conflict" when `mergeable === false`, "Checks are still running" when any conclusion is null, "Checks are failing" when any is not `success`/`skipped`/`neutral`; otherwise `after` is `none` without iOS files, `owe` when `iosBusy`, else `dispatch`.
+- `classifyRun(run: {conclusion}, annotations: string[]): 'ok' | 'no_mac' | 'failed' | 'running'`.
+- `queueFrom(prs, issues): Item[]` — `Item = {kind: 'fix'|'finding'|'owed', number, title, url, sourceKey, updatedAt}`; open `agent-fix` PRs, open `agent-finding` issues, merged PRs still labelled `testflight-owed`; newest first; excludes anything labelled `agent-rejected`.
+- `agentHealth(trigger: {enabled, schedule_minutes, last_run_at, last_run_ok}, now: Date): 'ok' | 'paused' | 'late' | 'failing'` — `late` when `now - last_run_at > 2 × schedule`.
 
 - [ ] **Step 1: Write the failing tests:**
-  - `budget`: runs of $60 and $45 this month and $500 last month → `monthSpend` 105, `canSpend` `{ok:false, limit:100}`; limit raised to 150 → `ok:true`
-  - `agent`: over the limit → `'paused'` and no dispatch call; status `fixing` already → `'skipped'`; status `new` under the limit → one dispatch with `finding_id`, status now `fixing`
-  - `agent-callback`: wrong signature → 401; good callback with a PR touching `src/App.jsx` → status `ready`, `needs_ios:true`; with a PR touching only `netlify/functions/x.js` → `needs_ios:false`; `ok:true` without a PR → `no_fix`
-- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
-- [ ] **Step 5:** Add secrets to the Command Center repo (`ANTHROPIC_API_KEY`, `STEADWERK_TOKEN` = fine-grained token on `MRRProduction` with Contents, Pull requests and Actions read/write, `AGENT_CALLBACK_SECRET`, `CALLBACK_URL`) and Netlify env (`GITHUB_TOKEN` for both repos, `AGENT_CALLBACK_SECRET`). Trigger on one real finding; confirm a PR appears on `MRRProduction`, its CI runs, and the finding turns `ready`. Commit.
+  - `sourceKeyOf` reads `sentry:123` from a body with other text; `null` without the marker
+  - `touchesIos`: `src/a.js` true, `package.json` true, `netlify/functions/x.js` false, `docs/x.md` false
+  - `approveDecision` refuses a conflict ("Has a merge conflict"), a failing check ("Checks are failing"), a pending check, and an already-merged PR ("Already merged", Review Focus 1); returns `owe` for an iOS PR while a Mac build is busy (Review Focus 3), `dispatch` when idle, `none` for a functions-only PR
+  - `classifyRun` with annotation "The job was not acquired by Runner of type hosted even after multiple attempts" → `no_mac`
+  - `queueFrom` drops `agent-rejected`, includes a merged `testflight-owed` PR as `owed`
+  - `agentHealth`: 2-hour schedule, last run 5 h ago → `late`; disabled → `paused`; last run failed → `failing`
+- [ ] **Step 2:** `npx vitest run tools/command-center/logic.test.js` → FAIL. **Step 3:** Implement. **Step 4:** → PASS. **Step 5:** Commit.
 
-### Task 5: Approve and Reject
-
-**Files:**
-- Create: `_lib/github.js`, `_lib/github.test.js`, `_lib/iosPaths.js`, `_lib/iosPaths.test.js`, `api-approve.js`, `api-approve.test.js`, `api-reject.js`
-
-**Interfaces:**
-- Produces: `touchesIos(files: string[]): boolean` matching the Global Constraints list (`src/**` etc., exact names for the files).
-- Produces (`github.js`, all taking `{token, fetch}`): `getPR(repo, n) → {mergeable, mergeable_state, head_sha, state}`; `prFiles(repo, n) → string[]`; `checksPassing(repo, sha) → boolean` (every check run concluded `success`/`skipped`/`neutral`); `mergePR(repo, n, title) → {merged, sha}` with `merge_method:'squash'`; `closePR(repo, n, comment)`; `iosBuildBusy(repo) → boolean` (any `ios-build.yml` run `queued` or `in_progress`); `dispatchTestFlight(repo) → void` (`workflow_dispatch` on `ios-build.yml`, `ref:'main'`, `inputs:{upload:'true'}`); `repositoryDispatch(repo, type, payload)`.
-- Produces: `api-approve` POST `{finding_id}` → `{status}`. Order: `transition(['ready'],'approving')` (null → 409 "Already being approved"); `getPR` not mergeable or `checksPassing` false → `transition(['approving'],'ready')`, 409 with the reason; `mergePR`; if `needs_ios`: `iosBuildBusy` ? `waiting_for_mac` : (`dispatchTestFlight`, `shipped`); else `shipped`. Any GitHub error after the merge leaves it `waiting_for_mac` when `needs_ios` (the merge happened; only the upload is owed).
-- Produces: `api-reject` POST `{finding_id, reason}` → `closePR` with the reason, `transition(['ready','no_fix','failed'],'rejected',{reject_reason})`. A rejected `source_key` is never re-dispatched by `requestFix` unless it regresses (Task 3).
-
-- [ ] **Step 1: Write the failing tests** (stubbed `github`):
-  - `touchesIos`: `src/a.js` true, `netlify/functions/x.js` false, `package.json` true, `docs/x.md` false
-  - `approve twice merges once` (Review Focus 1): two concurrent calls → one `mergePR`, one `dispatchTestFlight`, the second returns 409
-  - `refuses a PR with a conflict` (Review Focus 2): `mergeable:false` → 409 "has a merge conflict", status back to `ready`, no merge
-  - `refuses a PR with failing checks` (Review Focus 2) → 409 "checks are failing", no merge
-  - `waits when a Mac build is running` (Review Focus 3): `iosBuildBusy:true` → merged, status `waiting_for_mac`, no dispatch
-  - `web-only fix ships without TestFlight`: `needs_ios:false` → `shipped`, no dispatch
-- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS. **Step 5:** Commit.
-
-### Task 6: Check watch and owed TestFlight uploads
+### Task 3: The Watch and fix agent
 
 **Files:**
-- Create: `check-watch.js`, `check-watch.test.js`, `ship-pending.js`, `ship-pending.test.js`
-- Modify: `_lib/github.js` (add `recentRuns`, `runAnnotations`), `netlify.toml`
+- Create: `docs/agents/watch-and-fix.md`
 
-**Interfaces:**
-- Consumes: `upsertFinding`, `requestFix`, `transition`, `iosBuildBusy`, `dispatchTestFlight`.
-- Produces: `classifyRun(run, annotations): 'ok'|'no_mac'|'failed'` — `no_mac` when any annotation contains "was not acquired by Runner".
-- Produces: `check-watch` scheduled `*/10`: for each completed Steadwerk run since the last check (stored in `settings.check_watch_cursor`) of `test`, `e2e`, `iOS build`: `failed` → `upsertFinding({kind:'check', sourceKey:'check:'+workflow+':'+head_sha, ...})` + `requestFix`; `no_mac` on a `workflow_dispatch` run → move the finding that dispatched it (`shipped` with `needs_ios`) back to `waiting_for_mac`, and record an `agent_runs` note "no Mac available"; no finding for `no_mac` itself.
-- Produces: `ship-pending` scheduled `*/5`: if any finding is `waiting_for_mac` and `!iosBuildBusy` → `dispatchTestFlight` once, then mark every `waiting_for_mac` finding `shipped` (one upload carries all merged changes).
+The instructions say, in this order:
+1. Dispatch owed uploads: if any merged PR is labelled `testflight-owed` and no `ios-build` run is queued or in progress, dispatch `ios-build.yml` (`ref: main`, `upload: true`) once and remove the label from all of them.
+2. Find problems: Sentry unresolved issues seen in the last 24h; completed runs of `test`, `e2e`, `iOS build` on `main` since the last log comment. A run cancelled with "was not acquired by Runner" is not a problem: if it was a `workflow_dispatch` upload, put `testflight-owed` back on the PRs merged since the last successful upload.
+3. For each problem, compute its source key and skip it when an open `agent-fix`/`agent-finding` has that key, or a closed one is labelled `agent-rejected` (unless Sentry's substatus is `regressed`).
+4. If the cause is in the code: branch `agent/<key slug>`, failing test first, then the fix, run `npm test`, `npm run lint`, `npm run format:check`, `npm run check:styles`, open a PR labelled `agent-fix` with the source key and a plain-English explanation. Otherwise open an `agent-finding` issue with the cause.
+5. Never push to `main`. At most 3 new PRs per run.
+6. End with one comment on `Command Center log`: time, what was checked, what was opened.
 
-- [ ] **Step 1: Write the failing tests:**
-  - `classifyRun`: annotation "The job was not acquired by Runner of type hosted even after multiple attempts" → `no_mac`; conclusion `failure` without it → `failed`; `success` → `ok`
-  - `a dropped upload goes back to waiting, not failed` (Review Focus 3)
-  - `ship-pending dispatches once for three waiting findings and marks all shipped`
-  - `ship-pending does nothing while a Mac build is busy`
-- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS. **Step 5:** Deploy, invoke `check-watch` once, confirm today's failed runs are classified correctly. Commit.
+- [ ] **Step 1:** Write the instructions file. Commit.
+- [ ] **Step 2:** Create the cloud task "Watch and fix" (every 2 hours, the Task 1 environment, prompt: "Follow docs/agents/watch-and-fix.md").
+- [ ] **Step 3: Prove dedup** (Review Focus 4): fire it twice by hand. Expected: the first run opens PRs or issues for current problems and logs; the second opens nothing new and logs "0 new".
+- [ ] **Step 4: Prove the Mac rule** (Review Focus 3): label one already-merged iOS PR `testflight-owed`, start a simulator `ios-build` by hand, fire the task. Expected: no dispatch while it runs; after it finishes, the next fire dispatches once and clears the label.
 
-### Task 7: The dashboard (direction A) and phone install
+### Task 4: The dashboard, read side
 
 **Files:**
-- Create: `api-overview.js`, `api-overview.test.js`, `src/theme.css`, `src/App.jsx`, `src/components/{Nav,Tiles,ApprovalItem,Feed}.jsx`, `src/views/{Overview,Findings,Builds}.jsx`, `src/components/ApprovalItem.test.jsx`, `public/manifest.webmanifest`, icons
-- Modify: `index.html` (manifest link, `apple-mobile-web-app-capable`, theme color)
+- Create: `tools/command-center/connectors.js`, `tools/command-center/index.html`, `tools/command-center/app.js`
 
 **Interfaces:**
-- Consumes: `requireOwner`, `api()`, `monthSpend`, `iosBuildBusy`.
-- Produces: `api-overview` GET → `{tiles:{crashes24h, awaiting, checks:{passing,total}, testflight:'idle'|'building'|'waiting_for_mac'}, spend:{spent, limit}, queue: Finding[] (status in ready, approving, waiting_for_mac, no_fix, failed; newest first), feed: Array<{at, text}> (last 30 agent_runs and finding changes), agentsLate: string[]}`. `agentsLate` lists any watcher whose last `agent_runs` row is older than twice its schedule (crash-watch 60 min, check-watch 20 min, ship-pending 10 min).
-- UI: left `Nav` (Overview, Approvals, Crashes, Builds); `Tiles` row (Crashes 24h, Awaiting you, Checks, TestFlight, Spend `$x of $100`); `ApprovalItem` with **Approve & ship**, **View** (opens the PR), **Reject** (asks for a reason), **Open in VS Code** (copies `gh pr checkout <n>` to the clipboard and says "Paste in VS Code's terminal": it works in the existing Steadwerk clone with no extension, where a `vscode://` link would need one); `Feed` on the right. The Spend tile turns amber at 80% of the limit and red at 100% (the 80% phone notification comes with Plan 4). Under 720px: one column, nav becomes a bottom bar, feed moves below the queue. A red banner when `agentsLate` is non-empty or the agents are paused by the limit.
-- Approve shows the server's 409 reason inline on the item.
+- Consumes: Task 2 functions; Task 1's recorded tool names.
+- Produces (`connectors.js`, each returning plain data, throwing on tool errors): `agentPRs()`, `agentIssues()`, `prDetail(n)` → `{state, merged, mergeable, files, headSha, url}`, `checksFor(sha)`, `iosRuns()` → recent `ios-build` runs with annotations, `sentryIssues()`, `logFeed(limit)` → `[{at, text}]` from `Command Center log` comments, `agents()` → the Claude Code Remote triggers with schedule and last run.
+- Page: direction A. Tiles: Crashes 24h, Awaiting you (queue length), Checks (latest `test`/`e2e`/`iOS build` on main via `classifyRun`), TestFlight (`building` / `waiting for a Mac` / `idle`). Left nav: Overview, Approvals, Crashes, Builds. Queue from `queueFrom`. Feed from `logFeed`. Red banner when any `agentHealth` is not `ok` (Review Focus 5). Data loads with `watchTool` where it refreshes and shows when each part was last fetched.
 
-- [ ] **Step 1: Write the failing tests:**
-  - `api-overview`: two `ready` + one `shipped` → `awaiting:2`, queue excludes the shipped one; crash-watch last ran 2 h ago → `agentsLate:['crash-watch']`
-  - `ApprovalItem`: clicking Approve calls `api('/api-approve', {method:'POST', body:{finding_id}})` once even when clicked twice quickly (button disabled while pending); a 409 shows its message on the item
-- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement API, theme, components. **Step 4:** Run → PASS.
-- [ ] **Step 5:** Deploy. On the iPhone: open the site in Safari → Share → Add to Home Screen; it opens full-screen with the dark theme, sign-in requires the code, Approve works. Commit.
+- [ ] **Step 1:** Read the artifacts `pages` and `design` guide topics, and `describe_capabilities` for `mcp`, `db`, `ui`.
+- [ ] **Step 2:** Build the three files; logic stays in `logic.js` (imported, not copied).
+- [ ] **Step 3:** Publish with `publish_files` (title "Steadwerk Command Center", icon `dashboard`), then `declare_capabilities`: `mcp` with exactly the GitHub, Sentry and Claude Code Remote tools from Task 1, `db`, `ui` without the share bar. Read mode stays `owner`.
+- [ ] **Step 4:** Open it on desktop and in the Claude app on the phone. Expected: the real queue, crashes and feed; one column on the phone; a banner if the agent is late.
+- [ ] **Step 5:** Commit the three files.
 
-### Task 8: End-to-end proof on real data
+### Task 5: Approve, Reject, owed uploads, and agent controls
 
-- [ ] **Step 1:** With everything deployed, pick one real open Sentry issue (or create a harmless test error in a Steadwerk preview) and watch it go: finding → `fixing` → PR on `MRRProduction` with CI → `ready` on the dashboard.
-- [ ] **Step 2:** Approve from the phone. Confirm: squash commit on `main`, Netlify deploy, and (if `needs_ios`) one `ios-build` run with `upload=true` that does not overlap another iOS build.
-- [ ] **Step 3:** Reject a second finding; confirm the PR is closed with the reason and it is not proposed again on the next crash-watch.
-- [ ] **Step 4:** Set the limit to `$0.01`; confirm the next new finding shows "Paused: monthly limit reached" and the banner appears; set it back to `$100`.
-- [ ] **Step 5:** Write `README.md` in the Command Center repo: env vars and secrets, how to rotate them, how to change the limit. Commit and push.
+**Files:**
+- Modify: `tools/command-center/connectors.js` (add actions), `tools/command-center/app.js`, `tools/command-center/index.html`
+
+**Interfaces:**
+- Produces (`connectors.js`): `mergePR(n, title)` (squash), `labelPR(n, add[], remove[])`, `commentAndClose(n, text)`, `dispatchUpload()`, `setAgent(id, {enabled, schedule})`, `fireAgent(id)`.
+- Approve: disable the button, re-read with `prDetail` + `checksFor` + `iosRuns` (busy = any queued/in_progress), run `approveDecision`; refused → show `reason` on the item and re-enable; ok → `mergePR`, then `dispatchUpload()` for `dispatch`, `labelPR(n, ['testflight-owed'])` for `owe`. A merge answered "already merged" counts as done and does not dispatch (Review Focus 1). Record each action in the artifact `db` log.
+- Reject: ask for a reason → `commentAndClose`, label `agent-rejected`.
+- Owed: on page open, if any `owed` item and no Mac build busy → one `dispatchUpload()`, remove `testflight-owed` from all.
+- Open in VS Code: copies `gh pr checkout <n>`.
+- Controls (Builds view): each agent's schedule and health, **Run now** (`fireAgent`), **Pause all agents** / **Resume** (`setAgent` enabled false/true), schedule picker (1, 2, 4, 8 hours).
+
+- [ ] **Step 1:** Implement, reusing Task 2's decisions; no new decision logic outside `logic.js`. If a decision is needed that Task 2 lacks, add it there with its test first.
+- [ ] **Step 2:** Republish and redeclare (add the action tools to `mcp`).
+- [ ] **Step 3: Prove it** on a throwaway agent PR (a comment-only change under `docs/`): Approve twice quickly from two tabs → one squash commit, no TestFlight (not an iOS path); a second throwaway PR with a deliberate merge conflict → refused with "Has a merge conflict".
+- [ ] **Step 4:** Commit.
+
+### Task 6: End-to-end on real data
+
+- [ ] **Step 1:** Let the agent run on its schedule. Take one real `agent-fix` PR for an iOS path from the dashboard on the phone through Approve. Expected: squash commit on `main`, Netlify deploy, exactly one `ios-build` upload run that does not overlap another.
+- [ ] **Step 2:** Reject one finding; expected: closed with the reason, labelled `agent-rejected`, not proposed on the next two runs.
+- [ ] **Step 3:** Pause all agents; expected: banner shows "paused", no new log comments, Approve still works. Resume.
+- [ ] **Step 4:** Add a short `tools/command-center/README.md`: what each label means, how to change an agent's instructions, how to republish the page. Commit.
