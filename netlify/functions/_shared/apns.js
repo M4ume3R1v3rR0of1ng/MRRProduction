@@ -22,6 +22,7 @@
 // job) should catch that once per run and log it, not per vehicle.
 
 import http2 from "node:http2";
+import { createPrivateKey } from "node:crypto";
 import jwt from "jsonwebtoken";
 
 const PRODUCTION_HOST = "https://api.push.apple.com";
@@ -41,15 +42,61 @@ function requireEnv(name) {
   return value;
 }
 
+// The .p8 key as a PEM string, however the env var ended up holding it.
+//
+// Netlify's env var UI does not keep a pasted multi-line value intact: the line
+// breaks can arrive as spaces, as literal "\n", or not at all, and the value may
+// be quoted, missing its BEGIN/END lines, or the whole file base64-encoded. PEM
+// parsing needs the header, the footer and the body on lines of their own, and
+// anything else makes jsonwebtoken fall back to treating the key as a shared
+// secret, which ES256 refuses with "secretOrPrivateKey must be an asymmetric key".
+// That refusal silently stopped every push in December 2026. So the body is
+// pulled out and the PEM rebuilt from scratch, rather than patched.
+export function normalizeApnsKey(raw) {
+  let text = String(raw ?? "")
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .replace(/\\r/g, "")
+    .replace(/\\n/g, "\n");
+
+  // The whole file, base64-encoded once more.
+  if (!text.includes("-----BEGIN")) {
+    const decoded = Buffer.from(text.replace(/\s+/g, ""), "base64").toString("utf8");
+    if (decoded.includes("-----BEGIN")) text = decoded;
+  }
+
+  const label = /-----BEGIN ([A-Z ]+)-----/.exec(text)?.[1] || "PRIVATE KEY";
+  const body = text.replace(/-----(BEGIN|END) [A-Z ]+-----/g, "").replace(/[^A-Za-z0-9+/=]/g, "");
+  const lines = body.match(/.{1,64}/g) || [];
+  return `-----BEGIN ${label}-----\n${lines.join("\n")}\n-----END ${label}-----\n`;
+}
+
+// Parsed once per key value, so a bad key fails with a message that says which
+// setting is wrong instead of a jsonwebtoken internals error.
+let cachedKey = null;
+let cachedKeyRaw = null;
+function signingKey() {
+  const raw = requireEnv("APNS_KEY");
+  if (cachedKey && cachedKeyRaw === raw) return cachedKey;
+  try {
+    cachedKey = createPrivateKey(normalizeApnsKey(raw));
+  } catch (err) {
+    throw new Error(
+      `apns: APNS_KEY is not a readable .p8 private key (${err.message}). ` +
+        "Paste the whole AuthKey_XXXXXXXXXX.p8 file, BEGIN and END lines included.",
+    );
+  }
+  cachedKeyRaw = raw;
+  return cachedKey;
+}
+
 function providerToken() {
   const now = Date.now();
   if (cachedToken && now - cachedTokenAt < TOKEN_TTL_MS) return cachedToken;
 
   const keyId = requireEnv("APNS_KEY_ID");
   const teamId = requireEnv("APNS_TEAM_ID");
-  // Netlify's env var UI can't hold a literal newline reliably, so accept the
-  // common \n-escaped form and unescape it here.
-  const key = requireEnv("APNS_KEY").replace(/\\n/g, "\n");
+  const key = signingKey();
 
   cachedToken = jwt.sign({ iss: teamId, iat: Math.floor(now / 1000) }, key, {
     algorithm: "ES256",
