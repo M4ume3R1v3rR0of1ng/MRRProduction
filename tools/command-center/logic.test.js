@@ -44,6 +44,12 @@ describe("approveDecision", () => {
       reason: "Already merged",
     });
   });
+  it("refuses a closed, unmerged PR", () => {
+    expect(approveDecision({ pr: pr({ state: "closed" }), checks: ok, iosBusy: false })).toEqual({
+      ok: false,
+      reason: "Pull request is closed",
+    });
+  });
   it("refuses a conflict", () => {
     expect(
       approveDecision({ pr: pr({ mergeable: false }), checks: ok, iosBusy: false }).reason,
@@ -160,4 +166,12 @@ describe("agentHealth", () => {
     expect(agentHealth(t({ last_run_at: "2026-01-01T07:00:00Z" }), now)).toBe("late"));
   it("paused", () => expect(agentHealth(t({ enabled: false }), now)).toBe("paused"));
   it("failing", () => expect(agentHealth(t({ last_run_ok: false }), now)).toBe("failing"));
+  it("missing", () => {
+    expect(agentHealth(undefined, now)).toBe("missing");
+    expect(agentHealth(null, now)).toBe("missing");
+  });
+  it("late when schedule_minutes is missing or not a number", () => {
+    expect(agentHealth(t({ schedule_minutes: undefined }), now)).toBe("late");
+    expect(agentHealth(t({ schedule_minutes: "x" }), now)).toBe("late");
+  });
 });

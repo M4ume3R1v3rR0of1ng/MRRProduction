@@ -26,6 +26,7 @@ const PASSING = ["success", "skipped", "neutral"];
 
 export function approveDecision({ pr, checks, iosBusy }) {
   if (pr.merged) return { ok: false, reason: "Already merged" };
+  if (pr.state !== "open") return { ok: false, reason: "Pull request is closed" };
   if (pr.mergeable === false) return { ok: false, reason: "Has a merge conflict" };
   if (checks.some((c) => c.conclusion == null))
     return { ok: false, reason: "Checks are still running" };
@@ -71,9 +72,12 @@ export function queueFrom(prs, issues) {
 }
 
 export function agentHealth(trigger, now) {
+  if (!trigger) return "missing";
   if (!trigger.enabled) return "paused";
   if (trigger.last_run_ok === false) return "failing";
   const last = trigger.last_run_at ? new Date(trigger.last_run_at).getTime() : 0;
+  if (typeof trigger.schedule_minutes !== "number" || Number.isNaN(trigger.schedule_minutes))
+    return "late";
   if (now.getTime() - last > 2 * trigger.schedule_minutes * 60000) return "late";
   return "ok";
 }
