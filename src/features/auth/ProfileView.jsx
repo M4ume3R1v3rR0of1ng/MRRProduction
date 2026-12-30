@@ -62,8 +62,12 @@ export default function ProfileView({ user, perms, onUpdateUser, lang = "en" }) 
     }
   }, [user]);
 
+  // A platform admin visiting a company holds no membership there, so it sends them
+  // nothing and there is nothing to set (set_my_notification_prefs refuses).
+  const visiting = user?.isVisiting === true;
+
   useEffect(() => {
-    if (!user?.id) return;
+    if (!user?.id || visiting) return;
     let live = true;
     // Server-side so it reads the ACTIVE company's row and its required list.
     supabase.rpc("my_notification_settings").then(({ data, error }) => {
@@ -76,7 +80,7 @@ export default function ProfileView({ user, perms, onUpdateUser, lang = "en" }) 
     return () => {
       live = false;
     };
-  }, [user?.id]);
+  }, [user?.id, visiting]);
 
   // Flip one of my own switches and save straight away. The server ignores any required
   // key, so a stale required list here cannot unlock one.
@@ -325,7 +329,13 @@ export default function ProfileView({ user, perms, onUpdateUser, lang = "en" }) 
               Sending business SMS in the US also needs A2P 10DLC registration
               before the first message, so this is a project rather than a
               missing function call. Put the toggle back when that exists. */}
-          {myNotify === null ? (
+          {visiting ? (
+            <Callout tone="info" bordered icon={Bell} size="sm">
+              {lang === "es"
+                ? `Está visitando ${user.companyName || "esta empresa"} como administrador de la plataforma, sin ser miembro, así que no recibe sus avisos y no hay nada que ajustar aquí. Los avisos de cada miembro se ajustan en Configuración → Usuarios → Notificaciones.`
+                : `You are visiting ${user.companyName || "this company"} as a platform admin, not as a member, so you get none of its notifications and there is nothing to set here. Set a member's notifications under Settings → Users → Notifications.`}
+            </Callout>
+          ) : myNotify === null ? (
             <Text size="base" color={C.sub}>
               Loading…
             </Text>
