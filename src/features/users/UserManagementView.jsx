@@ -619,6 +619,7 @@ export default function Users({
       {notifyUser && (
         <NotificationSwitchesModal
           person={notifyUser}
+          companyId={currentUser?.companyId}
           savedBy={currentUser?.id}
           onClose={() => setNotifyUser(null)}
           onSaved={(prefs) => {
