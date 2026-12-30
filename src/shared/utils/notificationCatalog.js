@@ -282,17 +282,23 @@ export function notificationsFor(user, perms) {
 // What a platform admin can follow in a company without joining it (Settings → Company
 // Alerts, supabase/74). Company-wide events only: the rest are about one person (their
 // training, their chat mentions, their briefing) and mean nothing to an outsider. Each
-// key is also an Automations row, `<group>.<key>`, whose switches decide whether a
-// follower hears it and how. Sent by netlify/functions/notify-platform-followers.js.
+// key with an Automations row (`<group>.<key>`) obeys that row: off there, no follower
+// hears it. The rest go out on the channels they always use for the company's people.
+// In-app events are sent by netlify/functions/notify-platform-followers.js, the scheduled
+// ones by their own jobs; both through netlify/functions/_shared/companyFollowers.js.
 export const FOLLOWABLE = [
   "jobs.approved",
   "jobs.active",
   "jobs.completed",
   "jobs.closed",
+  "jobs.acculynx_correction",
   "maintenance.filed",
   "maintenance.urgent",
   "maintenance.scheduled",
   "maintenance.completed",
   "fleet.assigned",
+  "fleet.oil_due",
   "inventory.low_stock_alert",
+  "inventory.low_stock_digest",
+  "inventory.reorder_waiting",
 ];

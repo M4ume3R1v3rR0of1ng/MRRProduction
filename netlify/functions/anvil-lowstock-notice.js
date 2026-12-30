@@ -31,6 +31,7 @@ import { wantsNotification } from "../../src/shared/utils/notificationCatalog.js
 import { isEffectivePro } from "./_shared/anvilPro.js";
 import { apnsConfigured, pushToUsers } from "./_shared/pushFanout.js";
 import { loadInventoryChannels } from "../../src/shared/utils/inventoryAlertChannels.js";
+import { alertFollowers } from "./_shared/companyFollowers.js";
 
 /** The Monday push: one line saying how many items, the email carries the list. */
 export function buildLowStockDigestPush(companyName, count) {
@@ -95,6 +96,17 @@ const rawHandler = async () => {
 
       const channels = await loadInventoryChannels(admin, company.id, "low_stock_digest");
       if (!channels.email && !channels.push) continue;
+
+      // Platform admins following the company, on the same channels. Before the member
+      // checks below: a company where no member wants this can still have followers.
+      await alertFollowers(admin, {
+        companyId: company.id,
+        keys: ["inventory.low_stock_digest"],
+        channelsByKey: { "inventory.low_stock_digest": channels },
+        ...buildLowStockDigestPush(company.name, items.length),
+        html: buildLowStockEmail({ companyName: company.name, items, appUrl: appOrigin("") }).html,
+        route: "/inventory",
+      });
 
       const { roster } = await loadCompanyRoster(admin, company.id);
       const wanting = roster.filter(

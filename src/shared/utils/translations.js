@@ -1760,7 +1760,7 @@ export const translations = {
     stTabAutomations: "Automations",
     stTabCompanyAlerts: "Company Alerts",
     stCompanyAlertsDesc:
-      "Follow a company without joining it, and choose what you hear about. You only get what the company has switched on in its own Settings → Automations, by email, push or both as it chose there. Only you see these choices, and things you do yourself are skipped. Push needs the Steadwerk iPhone app.",
+      "Follow a company without joining it, and choose what you hear about. Anything with a row in the company's own Settings → Automations reaches you only if that row is on there, by email, push or both as the company chose. The rest come the way the company's own people get them. Only you see these choices, and things you do yourself are skipped. Push needs the Steadwerk iPhone app.",
     stCompanyAlertsNone: "Not followed",
     stCompanyAlertsLoading: "Loading companies…",
     stCompanyAlertsLoadFail: "Could not load your company alerts.",
@@ -3829,7 +3829,7 @@ export const translations = {
     stTabAutomations: "Automatizaciones",
     stTabCompanyAlerts: "Alertas de Empresas",
     stCompanyAlertsDesc:
-      "Siga una empresa sin unirse a ella y elija de qué quiere enterarse. Solo recibe lo que la empresa tiene activado en su propia Configuración → Automatizaciones, por correo, push o ambos según lo haya elegido. Solo usted ve estas opciones, y no se le avisa de lo que hace usted mismo. Las notificaciones push requieren la app Steadwerk para iPhone.",
+      "Siga una empresa sin unirse a ella y elija de qué quiere enterarse. Lo que tiene una fila en la Configuración → Automatizaciones de la empresa solo le llega si esa fila está activada, por correo, push o ambos según lo haya elegido la empresa. Lo demás le llega igual que al personal de la empresa. Solo usted ve estas opciones, y no se le avisa de lo que hace usted mismo. Las notificaciones push requieren la app Steadwerk para iPhone.",
     stCompanyAlertsNone: "Sin seguir",
     stCompanyAlertsLoading: "Cargando empresas…",
     stCompanyAlertsLoadFail: "No se pudieron cargar sus alertas de empresas.",

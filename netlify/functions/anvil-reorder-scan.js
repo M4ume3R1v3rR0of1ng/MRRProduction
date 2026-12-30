@@ -34,6 +34,7 @@ import { adminClient, platformFromAddress, appOrigin } from "./_shared/tenant.js
 import { withSentry } from "./_shared/sentry.js";
 import { loadCompanyRoster } from "./_shared/anvilPerms.js";
 import { wantsNotification } from "../../src/shared/utils/notificationCatalog.js";
+import { alertFollowers } from "./_shared/companyFollowers.js";
 import { isEffectivePro } from "./_shared/anvilPro.js";
 import { findReorderCandidates, buildReorderEmail } from "./_shared/reorder.js";
 
@@ -116,6 +117,39 @@ const rawHandler = async () => {
         .is("notified_at", null);
       if (!unsent || unsent.length === 0) continue;
 
+      const proposalsForEmail = unsent.map((p) => ({
+        ...p,
+        on_hand: Number(p.on_hand),
+        alert_level: Number(p.alert_level),
+        suggested_qty: p.suggested_qty === null ? null : Number(p.suggested_qty),
+        supplier_name: null,
+        supplier_email: null,
+      }));
+      const markNotified = () =>
+        admin
+          .from("anvil_reorder_proposals")
+          .update({ notified_at: new Date().toISOString() })
+          .in(
+            "id",
+            unsent.map((p) => p.id),
+          )
+          .eq("company_id", companyId);
+
+      // Platform admins following the company. Email only, like the members' notice.
+      const followersTold = await alertFollowers(admin, {
+        companyId,
+        keys: ["inventory.reorder_waiting"],
+        channelsByKey: { "inventory.reorder_waiting": { email: true, push: false } },
+        title: `${company.name}: ${unsent.length === 1 ? "1 reorder" : `${unsent.length} reorders`} waiting for approval`,
+        body: unsent.map((p) => p.item_name).join(", "),
+        html: buildReorderEmail({
+          companyName: company.name,
+          proposals: proposalsForEmail,
+          appUrl: appOrigin(""),
+        }).html,
+        route: "/inventory",
+      });
+
       const { roster } = await loadCompanyRoster(admin, companyId);
       // Members an admin has switched this email off for are dropped from BOTH
       // lists, so the "also email" box in Settings → ANVIL Pro cannot add them back.
@@ -137,34 +171,22 @@ const rawHandler = async () => {
         if (memberEmails.has(e)) recipients.add(e);
       }
       if (recipients.size === 0) {
-        console.warn(`anvil-reorder-scan: ${company.name} has proposals but nobody to tell.`);
+        // Told only followers: still mark them, or followers hear the same ones daily.
+        if (followersTold > 0) await markNotified();
+        else console.warn(`anvil-reorder-scan: ${company.name} has proposals but nobody to tell.`);
         continue;
       }
 
       const { subject, html } = buildReorderEmail({
         companyName: company.name,
-        proposals: unsent.map((p) => ({
-          ...p,
-          on_hand: Number(p.on_hand),
-          alert_level: Number(p.alert_level),
-          suggested_qty: p.suggested_qty === null ? null : Number(p.suggested_qty),
-          supplier_name: null,
-          supplier_email: null,
-        })),
+        proposals: proposalsForEmail,
         appUrl: appOrigin(""),
       });
       await sendEmail({ companyName: company.name, to: [...recipients], subject, html });
       emailed += 1;
 
       // Only after the send succeeded, so a failure leaves them unnotified for tomorrow.
-      await admin
-        .from("anvil_reorder_proposals")
-        .update({ notified_at: new Date().toISOString() })
-        .in(
-          "id",
-          unsent.map((p) => p.id),
-        )
-        .eq("company_id", companyId);
+      await markNotified();
     } catch (err) {
       // One company's failure must not stop the rest of the run.
       console.error(`anvil-reorder-scan: ${company.name} failed:`, err);

@@ -15,18 +15,15 @@
 //      version ignored this and kept alerting someone who had switched everything off.
 //   2. The follower's own choice for that notification (platform_company_alerts.prefs).
 
-import {
-  adminClient,
-  resolveCaller,
-  corsHeaders,
-  platformFromAddress,
-  errorMessage,
-} from "./_shared/tenant.js";
+import { adminClient, resolveCaller, corsHeaders, errorMessage } from "./_shared/tenant.js";
 import { withSentry } from "./_shared/sentry.js";
 import { checkRateLimit, rateLimitedResponse } from "./_shared/rateLimit.js";
-import { apnsConfigured, pushToUsers } from "./_shared/pushFanout.js";
+import { alertFollowers, loadFollowers } from "./_shared/companyFollowers.js";
 import { findLowStockItems } from "./_shared/reorder.js";
 import { loadAutomationChannels } from "../../src/shared/utils/automationChannels.js";
+
+// Re-exported for the tests, which predate the move to _shared/companyFollowers.js.
+export { loadFollowers };
 
 const URGENT = new Set(["urgent", "high", "critical", "emergency"]);
 
@@ -75,13 +72,6 @@ export function keysFor(event, record) {
   return def?.keys ? def.keys(record) : [event];
 }
 
-const escapeHtml = (v) =>
-  String(v ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-
 /** What the alert says: { title, body }, plain text, company name first. */
 export function buildAlert(event, record, companyName, { driverName } = {}) {
   const def = EVENTS[event];
@@ -122,67 +112,6 @@ export async function companyChannels(admin, companyId, keys) {
     }),
   );
   return Object.fromEntries(entries);
-}
-
-/**
- * Followers who chose at least one of `keys` that the company has on, with the channels
- * to reach each on: the union over the keys they chose. Still-active platform admins
- * only, never the person who did the thing.
- */
-export async function loadFollowers(admin, companyId, actorId, keys, channelsByKey) {
-  const { data: rows, error } = await admin
-    .from("platform_company_alerts")
-    .select("user_id, prefs")
-    .eq("company_id", companyId);
-  if (error) throw new Error(`follower lookup failed: ${error.message}`);
-
-  const wanted = [];
-  for (const r of rows || []) {
-    if (r.user_id === actorId) continue;
-    let email = false;
-    let push = false;
-    for (const key of keys) {
-      if (r.prefs?.[key] !== true) continue;
-      email = email || channelsByKey[key]?.email === true;
-      push = push || channelsByKey[key]?.push === true;
-    }
-    if (email || push) wanted.push({ userId: r.user_id, email, push });
-  }
-  if (wanted.length === 0) return [];
-
-  const { data: profs, error: profErr } = await admin
-    .from("profiles")
-    .select("id, email, active, is_platform_admin")
-    .in(
-      "id",
-      wanted.map((w) => w.userId),
-    );
-  if (profErr) throw new Error(`follower profiles failed: ${profErr.message}`);
-  const byId = new Map((profs || []).map((p) => [p.id, p]));
-  return wanted.flatMap((w) => {
-    const p = byId.get(w.userId);
-    if (!p || p.is_platform_admin !== true || p.active === false) return [];
-    return [{ userId: w.userId, address: w.email ? p.email : null, push: w.push }];
-  });
-}
-
-async function emailFollower(to, { title, body }) {
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-    },
-    body: JSON.stringify({
-      from: `Steadwerk <${platformFromAddress("notifications")}>`,
-      to: [to],
-      subject: title,
-      html:
-        `<h2>${escapeHtml(title)}</h2><p>${escapeHtml(body)}</p>` +
-        `<p>You follow this in Settings → Company Alerts.</p>`,
-    }),
-  });
-  if (!res.ok) throw new Error(`Resend ${res.status}`);
 }
 
 const ROUTES = {
@@ -235,15 +164,6 @@ const rawHandler = async (event) => {
       return reply(200, { ok: true });
     }
 
-    const followers = await loadFollowers(
-      admin,
-      caller.companyId,
-      caller.userId,
-      keys,
-      channelsByKey,
-    );
-    if (followers.length === 0) return reply(200, { ok: true });
-
     let driverName = "";
     if (name === "fleet.assigned") {
       const { data: driver } = await admin
@@ -255,24 +175,14 @@ const rawHandler = async (event) => {
     }
     const alert = buildAlert(name, record, caller.companyName, { driverName });
 
-    // One email each, so followers never see one another's address.
-    const sends = followers.filter((f) => f.address).map((f) => emailFollower(f.address, alert));
-    const pushIds = followers.filter((f) => f.push).map((f) => f.userId);
-    if (pushIds.length && apnsConfigured()) {
-      sends.push(
-        pushToUsers(admin, pushIds, {
-          ...alert,
-          data: { type: "company_alert", route: ROUTES[def.table] },
-        }).then((r) => {
-          if (r.errors.length) throw new Error(r.errors.slice(0, 3).join(" | "));
-        }),
-      );
-    }
-    for (const r of await Promise.allSettled(sends)) {
-      if (r.status === "rejected") {
-        console.error("notify-platform-followers: send failed:", errorMessage(r.reason));
-      }
-    }
+    await alertFollowers(admin, {
+      companyId: caller.companyId,
+      keys,
+      channelsByKey,
+      ...alert,
+      route: ROUTES[def.table],
+      actorId: caller.userId,
+    });
     return reply(200, { ok: true });
   } catch (err) {
     console.error("notify-platform-followers:", errorMessage(err));

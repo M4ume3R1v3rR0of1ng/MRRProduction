@@ -93,6 +93,7 @@ import { sendPush, isDeadTokenResponse } from "./_shared/apns.js";
 import { loadFleetManagers, dropUser } from "./_shared/fleetRecipients.js";
 import { loadNotificationPrefs } from "./_shared/anvilPerms.js";
 import { keepWanting, wantsNotification } from "../../src/shared/utils/notificationCatalog.js";
+import { alertFollowers } from "./_shared/companyFollowers.js";
 
 const MAIL_FROM = platformFromAddress("alerts");
 
@@ -508,8 +509,22 @@ async function notifyManagers(
   admin,
   { companyId, companyName, managers, message, vehicleLabel, apnsReady, urgent },
 ) {
-  if (!managers.length) return 0;
+  // Platform admins following the company get the manager's copy, by email and push
+  // like the managers. Even when there are no managers: that is when it matters most.
+  const followers = alertFollowers(admin, {
+    companyId,
+    keys: ["fleet.oil_due"],
+    channelsByKey: { "fleet.oil_due": { email: true, push: true } },
+    title: `${companyName}: ${message.title}`,
+    body: message.body,
+    route: "/fleet",
+  });
+  if (!managers.length) {
+    await followers;
+    return 0;
+  }
   await Promise.all([
+    followers,
     emailPeople(managers, companyName, message, vehicleLabel, { urgent }),
     ...managers.map((m) => pushToUser(admin, m.id, message, vehicleLabel, apnsReady)),
     ...managers.map((m) =>

@@ -17,6 +17,7 @@ import { loadAccuLynxConfig } from "./acculynxCompany.js";
 import { loadFleetManagers } from "./fleetRecipients.js";
 import { loadNotificationPrefs } from "./anvilPerms.js";
 import { keepWanting } from "../../../src/shared/utils/notificationCatalog.js";
+import { alertFollowers } from "./companyFollowers.js";
 import { buildCorrectionEmail, buildPoMovedEmail, money } from "./acculynxCorrection.js";
 import { buildJobReportPdf } from "../../../src/features/jobs/jobReportPdf.js";
 import { loadServerPdfLibs } from "./pdfLibs.js";
@@ -58,6 +59,16 @@ async function fileRevisedReport(admin, { job, ctx, posted, correct, at }) {
 
 // Send one message to everyone in the company who can close jobs.
 async function mailJobClosers(admin, { companyId, companyName, replyTo, message }) {
+  // Platform admins following the company get the same email. Never throws.
+  await alertFollowers(admin, {
+    companyId,
+    keys: ["jobs.acculynx_correction"],
+    channelsByKey: { "jobs.acculynx_correction": { email: true, push: false } },
+    title: `${companyName}: ${message.subject}`,
+    body: message.subject,
+    html: message.html,
+    route: "/buildjobs",
+  });
   const [closers, prefs] = await Promise.all([
     loadFleetManagers(admin, companyId, { perm: "jobs_close" }),
     loadNotificationPrefs(admin, companyId),

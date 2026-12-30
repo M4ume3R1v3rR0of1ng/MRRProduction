@@ -38,14 +38,21 @@ const profile = (id, extra) => ({
 });
 
 describe("what an event counts as", () => {
-  it("covers exactly the followable notifications", () => {
+  it("with the scheduled jobs, covers exactly the followable notifications", () => {
     const covered = new Set(
       Object.keys(EVENTS).flatMap((e) => [
         ...keysFor(e, { urgency: "normal" }),
         ...keysFor(e, { urgency: "urgent" }),
       ]),
     );
-    expect([...covered].sort()).toEqual([...FOLLOWABLE].sort());
+    // The rest are found by the scheduled jobs, which call alertFollowers themselves.
+    const scheduled = [
+      "inventory.low_stock_digest",
+      "inventory.reorder_waiting",
+      "fleet.oil_due",
+      "jobs.acculynx_correction",
+    ];
+    expect([...covered, ...scheduled].sort()).toEqual([...FOLLOWABLE].sort());
   });
 
   it("treats a new urgent request as both filed and urgent", () => {
