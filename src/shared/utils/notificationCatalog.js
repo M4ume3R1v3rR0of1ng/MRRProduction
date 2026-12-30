@@ -23,7 +23,9 @@
  *                              saved "off" would silently turn back on.
  * @property {string} group     For grouping on screen.
  * @property {string} label
- * @property {string} desc
+ * @property {string} desc      Says "Notify" when the company can turn on email and push
+ *                              for it in Settings → Automations, "Email" when email is
+ *                              the only channel it has.
  * @property {boolean} default
  */
 
@@ -34,28 +36,28 @@ export const NOTIFICATIONS = [
     key: "jobs.approved",
     group: "Jobs",
     label: "Job approved",
-    desc: "Email when one of their jobs is approved.",
+    desc: "Notify when one of their jobs is approved.",
     default: true,
   },
   {
     key: "jobs.active",
     group: "Jobs",
     label: "Materials pulled",
-    desc: "Email when materials are pulled for one of their jobs.",
+    desc: "Notify when materials are pulled for one of their jobs.",
     default: true,
   },
   {
     key: "jobs.completed",
     group: "Jobs",
     label: "Job completed",
-    desc: "Email when one of their jobs is completed.",
+    desc: "Notify when one of their jobs is completed.",
     default: true,
   },
   {
     key: "jobs.closed",
     group: "Jobs",
     label: "Job closed",
-    desc: "Email when one of their jobs is closed.",
+    desc: "Notify when one of their jobs is closed.",
     default: true,
   },
   {
@@ -71,28 +73,28 @@ export const NOTIFICATIONS = [
     key: "maintenance.filed",
     group: "Maintenance",
     label: "Request filed",
-    desc: "Email when a new maintenance request comes in.",
+    desc: "Notify when a new maintenance request comes in.",
     default: true,
   },
   {
     key: "maintenance.urgent",
     group: "Maintenance",
     label: "Urgent request filed",
-    desc: "Email when an urgent maintenance request comes in.",
+    desc: "Notify when an urgent maintenance request comes in.",
     default: true,
   },
   {
     key: "maintenance.scheduled",
     group: "Maintenance",
     label: "Request scheduled",
-    desc: "Email when their request is scheduled.",
+    desc: "Notify when their request is scheduled.",
     default: true,
   },
   {
     key: "maintenance.completed",
     group: "Maintenance",
     label: "Request completed",
-    desc: "Email when their request is completed.",
+    desc: "Notify when their request is completed.",
     default: true,
   },
 
@@ -101,7 +103,7 @@ export const NOTIFICATIONS = [
     key: "fleet.assigned",
     group: "Fleet",
     label: "Vehicle assigned",
-    desc: "Email when a truck or trailer is put in their name.",
+    desc: "Notify when a truck or trailer is put in their name.",
     default: true,
   },
   {
@@ -140,7 +142,7 @@ export const NOTIFICATIONS = [
     key: "chat.mentioned",
     group: "Team Chat",
     label: "Mentioned in chat",
-    desc: "Email when someone @mentions them in Team Chat.",
+    desc: "Notify when someone @mentions them in Team Chat.",
     default: true,
   },
   {
