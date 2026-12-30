@@ -1,5 +1,5 @@
 // src/shared/utils/automations.js
-import { HardHat, MessageSquare, Truck, Wrench } from "lucide-react";
+import { HardHat, MessageSquare, Package, Truck, Wrench } from "lucide-react";
 //
 // One registry for every automatic email the app sends. Settings → Automations renders
 // straight off this list, so adding an automation is a single entry here plus a call to
@@ -36,6 +36,14 @@ export const AUTOMATION_GROUPS = [
     settingsKey: "fleet_notifications",
     blurb:
       "Email a driver about the truck they have been given. A vehicle with no driver on it, or a driver without an email on file, is skipped silently.",
+  },
+  {
+    id: "inventory",
+    label: "Inventory",
+    icon: Package,
+    settingsKey: "inventory_notifications",
+    blurb:
+      "Tell people when stock runs low. Who gets each one is set per person (Profile, or Users → Notifications); these switches choose email, phone push or both for the whole company.",
   },
   {
     id: "chat",
@@ -134,6 +142,28 @@ export const AUTOMATIONS = [
     desc: "A truck or trailer is put in someone's name, so they know which one is theirs without being told in person.",
     recipient: "The driver being assigned",
     default: false,
+  },
+
+  // ── Inventory ──
+  // Email defaults ON for both: each emailed before this group existed, and defaulting
+  // them off would silently stop alerts people rely on. Push defaults off, as everywhere.
+  // Sent by the servers (send-alert.js, anvil-lowstock-notice.js), which read these
+  // through inventoryAlertChannels.js because they cannot import this file.
+  {
+    group: "inventory",
+    key: "low_stock_alert",
+    label: "Low stock, right away",
+    desc: "An item drops below its low-stock line, from a pull, a count or an adjustment.",
+    recipient: "Admins, managers, coordinators and warehouse with it switched on",
+    default: true,
+  },
+  {
+    group: "inventory",
+    key: "low_stock_digest",
+    label: "Monday low-stock list",
+    desc: "Every Monday morning, the items at or below their line. Not sent when A.N.V.I.L. Pro reorders are on, since those cover it.",
+    recipient: "Everyone who can edit inventory",
+    default: true,
   },
 
   // ── Team Chat ──

@@ -46,7 +46,7 @@
 // to the job's assigned supervisor and nobody else.
 const SUPERVISOR = { roles: ["field", "Site Supervisor"] };
 
-// Who the instant low-stock email goes to (features/inventory/lowStockAlerts.js).
+// Who the instant low-stock alert goes to (features/inventory/lowStockAlerts.js).
 export const LOW_STOCK_ROLES = ["admin", "manager", "coordinator", "warehouse"];
 
 /** @type {NotificationDef[]} */
@@ -146,15 +146,15 @@ export const NOTIFICATIONS = [
     key: "inventory.low_stock_alert",
     group: "Inventory",
     label: "Low stock, right away",
-    desc: "Email the moment an item drops below its alert line. Managers, coordinators and warehouse only.",
+    desc: "Notify the moment an item drops below its alert line. Admins, managers, coordinators and warehouse only.",
     default: false,
     who: { roles: LOW_STOCK_ROLES },
   },
   {
     key: "inventory.low_stock_digest",
     group: "Inventory",
-    label: "Monday low-stock email",
-    desc: "Weekly list of items at or below their line, for people who edit inventory.",
+    label: "Monday low-stock list",
+    desc: "Monday list of items at or below their line, for people who edit inventory.",
     default: true,
     who: { perm: "inv_edit" },
   },

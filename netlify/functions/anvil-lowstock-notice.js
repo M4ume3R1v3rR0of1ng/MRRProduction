@@ -13,7 +13,11 @@
 // the Pro email uses. Like the other crons this runs as the service role, so every
 // .eq("company_id", ...) below is load-bearing.
 //
-// Env: VITE_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY.
+// HOW: Settings → Automations → Inventory → "Monday low-stock list" has an email switch
+// (on unless a company turned it off, since this always emailed) and a push switch.
+//
+// Env: VITE_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY, and the APNS_*
+// variables for push (_shared/apns.js); without them push is skipped, email still sends.
 
 import {
   adminClient,
@@ -25,6 +29,17 @@ import { withSentry } from "./_shared/sentry.js";
 import { loadCompanyRoster } from "./_shared/anvilPerms.js";
 import { wantsNotification } from "../../src/shared/utils/notificationCatalog.js";
 import { isEffectivePro } from "./_shared/anvilPro.js";
+import { apnsConfigured, pushToUsers } from "./_shared/pushFanout.js";
+import { loadInventoryChannels } from "../../src/shared/utils/inventoryAlertChannels.js";
+
+/** The Monday push: one line saying how many items, the email carries the list. */
+export function buildLowStockDigestPush(companyName, count) {
+  const things = count === 1 ? "1 item is" : `${count} items are`;
+  return {
+    title: `${companyName}: Monday low-stock list`.slice(0, 120),
+    body: `${things} at or below the low-stock line. Open Inventory to reorder.`,
+  };
+}
 import {
   findLowStockItems,
   buildLowStockEmail,
@@ -63,6 +78,7 @@ const rawHandler = async () => {
   const reorderOn = new Set((enabledRows || []).map((r) => r.company_id));
 
   let emailed = 0;
+  let pushed = 0;
   for (const company of companies || []) {
     const proReorderRuns = isEffectivePro(company) && reorderOn.has(company.id);
     if (!wantsFreeLowStockNotice(company, proReorderRuns, USABLE_SUBSCRIPTION_STATES)) continue;
@@ -77,16 +93,43 @@ const rawHandler = async () => {
       const items = findLowStockItems(inventory || []);
       if (items.length === 0) continue;
 
+      const channels = await loadInventoryChannels(admin, company.id, "low_stock_digest");
+      if (!channels.email && !channels.push) continue;
+
       const { roster } = await loadCompanyRoster(admin, company.id);
+      const wanting = roster.filter(
+        (m) => m.perms.inv_edit && wantsNotification(m.notify, "inventory.low_stock_digest"),
+      );
+      if (wanting.length === 0) continue;
+
+      if (channels.push && apnsConfigured()) {
+        // Never fatal: the email below still goes out if phones cannot be reached.
+        try {
+          const r = await pushToUsers(
+            admin,
+            wanting.map((m) => m.userId),
+            {
+              ...buildLowStockDigestPush(company.name, items.length),
+              data: { type: "automation", route: "/inventory" },
+            },
+          );
+          pushed += r.delivered;
+          if (r.errors.length) {
+            console.error(
+              `anvil-lowstock-notice: push failed for ${company.name}:`,
+              r.errors.slice(0, 3).join(" | "),
+            );
+          }
+        } catch (err) {
+          console.error(`anvil-lowstock-notice: push failed for ${company.name}:`, err);
+        }
+      }
+      if (!channels.email) continue;
+
       const recipients = [
         ...new Set(
-          roster
-            .filter(
-              (m) =>
-                m.perms.inv_edit &&
-                m.email &&
-                wantsNotification(m.notify, "inventory.low_stock_digest"),
-            )
+          wanting
+            .filter((m) => m.email)
             .map((m) => /** @type {string} */ (m.email).trim().toLowerCase()),
         ),
       ];
@@ -105,8 +148,8 @@ const rawHandler = async () => {
     }
   }
 
-  console.log(`anvil-lowstock-notice: emailed ${emailed} companies`);
-  return { statusCode: 200, body: JSON.stringify({ ok: true, emailed }) };
+  console.log(`anvil-lowstock-notice: emailed ${emailed} companies, pushed ${pushed} phones`);
+  return { statusCode: 200, body: JSON.stringify({ ok: true, emailed, pushed }) };
 };
 
 export const handler = withSentry("anvil-lowstock-notice", rawHandler);

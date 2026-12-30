@@ -1,5 +1,9 @@
 // netlify/functions/send-alert.js
-// Low-stock alert email. Runs on Netlify's servers, never in the browser.
+// Low-stock alert, by email and/or phone push. Runs on Netlify's servers, never in the browser.
+//
+// The browser decides WHO (lowStockAlerts.js: the right roles, with their own switch on)
+// and calls this once per person. This decides HOW, from the company's Settings →
+// Automations → Inventory → "Low stock, right away" switches.
 
 import { Resend } from "resend";
 import {
@@ -11,6 +15,39 @@ import {
 } from "./_shared/tenant.js";
 import { withSentry } from "./_shared/sentry.js";
 import { checkRateLimit, rateLimitedResponse } from "./_shared/rateLimit.js";
+import { apnsConfigured, pushToUsers } from "./_shared/pushFanout.js";
+import { loadInventoryChannels } from "../../src/shared/utils/inventoryAlertChannels.js";
+
+/** What the push says: a lock-screen line, not the email. */
+export function buildLowStockPush({ itemName, currentStock, unit, alertThreshold }) {
+  const u = unit ? ` ${unit}` : "";
+  return {
+    title: `Low stock: ${String(itemName || "an item")}`.slice(0, 120),
+    body: `${currentStock ?? "?"}${u} left, below the low-stock line of ${alertThreshold ?? "?"}${u}.`.slice(
+      0,
+      240,
+    ),
+  };
+}
+
+// The member's user id, for their registered phones. Null if none matches.
+async function memberIdByEmail(admin, companyId, email) {
+  const { data: mems } = await admin
+    .from("memberships")
+    .select("user_id")
+    .eq("company_id", companyId)
+    .eq("active", true);
+  const ids = (mems || []).map((m) => m.user_id);
+  if (ids.length === 0) return null;
+  const { data: profs } = await admin.from("profiles").select("id, email").in("id", ids);
+  const hit = (profs || []).find(
+    (p) =>
+      String(p.email || "")
+        .trim()
+        .toLowerCase() === email,
+  );
+  return hit?.id || null;
+}
 
 // alerts@<verified platform domain> — shares the domain with send-email, keeps its own
 // local part. See platformFromAddress in _shared/tenant.js.
@@ -79,6 +116,33 @@ const rawHandler = async (event) => {
       };
     }
 
+    const channels = await loadInventoryChannels(admin, caller.companyId, "low_stock_alert");
+    if (!channels.email && !channels.push) {
+      return { statusCode: 200, headers, body: JSON.stringify({ success: true, skipped: "off" }) };
+    }
+
+    // Push first and never fatal: a phone that cannot be reached must not stop the email.
+    let pushed = 0;
+    if (channels.push && apnsConfigured()) {
+      try {
+        const userId = await memberIdByEmail(admin, caller.companyId, recipient);
+        if (userId) {
+          const r = await pushToUsers(admin, [userId], {
+            ...buildLowStockPush({ itemName, currentStock, unit, alertThreshold }),
+            data: { type: "automation", route: "/inventory" },
+          });
+          pushed = r.delivered;
+          if (r.errors.length)
+            console.error("send-alert: push failed:", r.errors.slice(0, 3).join(" | "));
+        }
+      } catch (err) {
+        console.error("send-alert: push failed:", err?.message || err);
+      }
+    }
+    if (!channels.email) {
+      return { statusCode: 200, headers, body: JSON.stringify({ success: true, pushed }) };
+    }
+
     const resend = new Resend(process.env.RESEND_API_KEY);
 
     const safeItemName = escapeHtml(itemName);
@@ -96,7 +160,7 @@ const rawHandler = async (event) => {
       `,
     });
 
-    return { statusCode: 200, headers, body: JSON.stringify({ success: true, data }) };
+    return { statusCode: 200, headers, body: JSON.stringify({ success: true, data, pushed }) };
   } catch (error) {
     return { statusCode: 500, headers, body: JSON.stringify({ error: error.message }) };
   }

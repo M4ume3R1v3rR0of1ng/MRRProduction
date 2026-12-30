@@ -1327,6 +1327,8 @@ export default function App() {
                         setFleetNotifications={app.setFleetNotifications}
                         chatNotifications={app.chatNotifications}
                         setChatNotifications={app.setChatNotifications}
+                        inventoryNotifications={app.inventoryNotifications}
+                        setInventoryNotifications={app.setInventoryNotifications}
                         setWarehouses={app.setWH}
                         logos={app.logos}
                         setLogos={app.setLogos}

@@ -29,11 +29,7 @@ export async function sendLowStockAlerts(changes, users, showToast) {
 
     // Only people an admin has switched this on for. See wantsLowStockAlert.
     const recipients = (users || []).filter(
-      (u) =>
-        LOW_STOCK_ROLES.includes(u.role) &&
-        u.active &&
-        wantsLowStockAlert(u) &&
-        u.email,
+      (u) => LOW_STOCK_ROLES.includes(u.role) && u.active && wantsLowStockAlert(u) && u.email,
     );
     if (recipients.length === 0) return;
 
@@ -66,10 +62,10 @@ export async function sendLowStockAlerts(changes, users, showToast) {
     );
 
     if (anyFailed) {
-      showToast?.("Some low-stock alert emails could not be sent.", "warning");
+      showToast?.("Some low-stock alerts could not be sent.", "warning");
     }
   } catch (err) {
     console.error("Low-stock alert dispatch failed:", err);
-    showToast?.("Low-stock alert emails could not be sent.", "warning");
+    showToast?.("Low-stock alerts could not be sent.", "warning");
   }
 }

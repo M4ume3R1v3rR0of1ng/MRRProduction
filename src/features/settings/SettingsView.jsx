@@ -157,6 +157,8 @@ export default function SettingsView({
   setFleetNotifications,
   chatNotifications = {},
   setChatNotifications,
+  inventoryNotifications = {},
+  setInventoryNotifications,
   rolePerms,
   setRolePerms,
   acculynxConfig,
@@ -207,6 +209,7 @@ export default function SettingsView({
     maintenance: { stored: maintenanceNotifications, apply: setMaintenanceNotifications },
     fleet: { stored: fleetNotifications, apply: setFleetNotifications },
     chat: { stored: chatNotifications, apply: setChatNotifications },
+    inventory: { stored: inventoryNotifications, apply: setInventoryNotifications },
   };
   const [automationForm, setAutomationForm] = useState(() =>
     Object.fromEntries(

@@ -139,6 +139,10 @@ export function useAppData() {
   );
   const [fleetNotifications, setFleetNotifications] = useState(() => defaultPrefs("fleet"));
   const [chatNotifications, setChatNotifications] = useState(() => defaultPrefs("chat"));
+  // Read only by Settings: the servers that send inventory alerts read the row themselves.
+  const [inventoryNotifications, setInventoryNotifications] = useState(() =>
+    defaultPrefs("inventory"),
+  );
   // Company-uploaded training clips and photos. The bundled product tour is NOT here:
   // it ships in the build via src/data/trainingVideos.js. See supabase/26.
   const [trainingMedia, setTrainingMedia] = useState([]);
@@ -611,6 +615,7 @@ export function useAppData() {
           ["maintenance", setMaintenanceNotifications],
           ["fleet", setFleetNotifications],
           ["chat", setChatNotifications],
+          ["inventory", setInventoryNotifications],
         ].map(([groupId, setPrefs]) =>
           (async () => {
             const settingsKey = groupById(groupId)?.settingsKey;
@@ -1249,6 +1254,8 @@ export function useAppData() {
     setFleetNotifications,
     chatNotifications,
     setChatNotifications,
+    inventoryNotifications,
+    setInventoryNotifications,
     maintManagers,
     trainingMedia,
     trainingAssignments,
