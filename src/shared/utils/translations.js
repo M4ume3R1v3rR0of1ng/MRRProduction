@@ -1758,6 +1758,12 @@ export const translations = {
     // they are state values compared against, not labels — so only `label` here.
     stTabPermissions: "Permissions",
     stTabAutomations: "Automations",
+    stTabCompanyAlerts: "Company Alerts",
+    stCompanyAlertsDesc:
+      "Follow a company without joining it, and choose what you hear about. You only get what the company has switched on in its own Settings → Automations, by email, push or both as it chose there. Only you see these choices, and things you do yourself are skipped. Push needs the Steadwerk iPhone app.",
+    stCompanyAlertsNone: "Not followed",
+    stCompanyAlertsLoading: "Loading companies…",
+    stCompanyAlertsLoadFail: "Could not load your company alerts.",
     stTabCrm: "CRM Integration",
     stTabBranding: "Branding",
     stTabWarehouses: "Warehouses",
@@ -3821,6 +3827,12 @@ export const translations = {
     stNoAddress: "Sin dirección registrada",
     stTabPermissions: "Permisos",
     stTabAutomations: "Automatizaciones",
+    stTabCompanyAlerts: "Alertas de Empresas",
+    stCompanyAlertsDesc:
+      "Siga una empresa sin unirse a ella y elija de qué quiere enterarse. Solo recibe lo que la empresa tiene activado en su propia Configuración → Automatizaciones, por correo, push o ambos según lo haya elegido. Solo usted ve estas opciones, y no se le avisa de lo que hace usted mismo. Las notificaciones push requieren la app Steadwerk para iPhone.",
+    stCompanyAlertsNone: "Sin seguir",
+    stCompanyAlertsLoading: "Cargando empresas…",
+    stCompanyAlertsLoadFail: "No se pudieron cargar sus alertas de empresas.",
     stTabCrm: "Integración CRM",
     stTabBranding: "Identidad",
     stTabWarehouses: "Bodegas",

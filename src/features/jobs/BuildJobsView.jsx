@@ -69,6 +69,7 @@ import { sendEmail, escapeHtml as esc } from "@/shared/utils/email";
 import { notifyJobMove } from "./jobNotifications";
 import { channelsFor } from "@/shared/utils/automations";
 import { deliverAutomation } from "@/shared/utils/pushNotice";
+import { tellFollowers } from "@/shared/utils/platformFollowers";
 import { wantsNotification } from "@/shared/utils/notificationCatalog";
 import { supabase, getAccessToken, updateRowStrict } from "@/shared/utils/supabase";
 import { useNotify } from "@/shared/context/NotificationContext";
@@ -640,6 +641,7 @@ export default function BuildJobs({
         });
       }
 
+      tellFollowers("jobs.approved", sel.id);
       showToast(t.bjApproved, "success");
       setSel(null);
       setModal(null);
@@ -893,6 +895,7 @@ export default function BuildJobs({
       setSel((p) => (p && p.id === job.id ? updated : p));
       // Email the assigned supervisor if the company enabled "Closed" notifications.
       notifyJobMove({ transition: "closed", job: updated, users, prefs: jobNotifications });
+      tellFollowers("jobs.closed", job.id);
       setHandoff({ job: updated, kind: "closed" });
     } catch (err) {
       console.error("Failed to close job:", err);

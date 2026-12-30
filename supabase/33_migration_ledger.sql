@@ -572,6 +572,11 @@ begin
     public._mig_has_table('notification_rules')
       and public._mig_has_function('set_my_notification_prefs'),
     'table notification_rules + function set_my_notification_prefs');
+
+  -- 74 adds one column to 72's table.
+  perform public._mig_record('74_company_alert_choices.sql',
+    public._mig_has_column('platform_company_alerts', 'prefs'),
+    'platform_company_alerts.prefs');
 end $;
 
 -- The five that leave no distinguishable trace. Recorded so the ledger lists

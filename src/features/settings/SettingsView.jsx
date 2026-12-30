@@ -3,6 +3,7 @@ import { useState } from "react";
 import {
   Lock,
   Bell,
+  BellRing,
   Link2,
   Building2,
   Factory,
@@ -59,6 +60,7 @@ import { useNotify } from "@/shared/context/NotificationContext";
 import { fetchAccuLynxJob, fetchAccuLynxDocumentFolders } from "@/features/jobs/accuLynxSync";
 import { US_STATES, stateByCode } from "./salesTax";
 import RequiredNotificationsCard from "./RequiredNotificationsCard";
+import CompanyAlertsSettings from "./CompanyAlertsSettings";
 import AnvilProSettings from "./AnvilProSettings";
 import WeatherLocationSettings from "./WeatherLocationSettings";
 import PushStatusCard from "./PushStatusCard";
@@ -318,6 +320,10 @@ export default function SettingsView({
     // switches on, not the only thing planned, and the rows already read as rules
     // rather than as a notification inbox.
     { id: "Automations", label: t.stTabAutomations, icon: Bell },
+    // Platform admins only, and about them rather than the company being viewed.
+    ...(currentUser?.isPlatformAdmin === true
+      ? [{ id: "CompanyAlerts", label: t.stTabCompanyAlerts, icon: BellRing }]
+      : []),
     { id: "AnvilPro", label: t.stTabAnvilPro, icon: Sparkles },
     // "CRM Integration" rather than "AccuLynx": AccuLynx is the first CRM we
     // connect to, not the only one planned. Naming the tab after the category
@@ -853,6 +859,11 @@ export default function SettingsView({
             />
           )}
         </>
+      )}
+
+      {/* ── PANEL: Company Alerts (platform admins) ───────────────────── */}
+      {currentUser?.isPlatformAdmin === true && currentTab === "CompanyAlerts" && (
+        <CompanyAlertsSettings userId={currentUser.id} t={t} />
       )}
 
       {/* ── PANEL: CRM Integration ─────────────────────────────────────── */}

@@ -15,6 +15,7 @@ import {
   Loader2,
   Save,
 } from "lucide-react";
+import { tellFollowers } from "@/shared/utils/platformFollowers";
 import { supabase, updateRowStrict } from "@/shared/utils/supabase";
 import {
   Btn,
@@ -316,6 +317,7 @@ export default function FleetManagementView({
       // maintenance filing email below: the assignment is already saved, and a slow or
       // failed relay must not hold up the dialog closing or surface as an assignment
       // error. notifyVehicleAssigned resolves either way.
+      if (assignedTo && assignedTo !== previousDriverId) tellFollowers("fleet.assigned", sel.id);
       notifyVehicleAssigned({
         vehicle: up,
         driverId: assignedTo,
@@ -377,6 +379,7 @@ export default function FleetManagementView({
       // Tell the people who can schedule it. Deliberately not awaited: the request is
       // already saved, and a slow or failed relay must not hold up the confirmation
       // toast or surface as a filing error. notifyMaintFiled resolves either way.
+      tellFollowers("maintenance.filed", created.id);
       notifyMaintFiled({
         req: created,
         recipients: maintManagers,

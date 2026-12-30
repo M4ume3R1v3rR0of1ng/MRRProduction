@@ -278,3 +278,21 @@ export function canReceive(n, user, perms) {
 export function notificationsFor(user, perms) {
   return NOTIFICATIONS.filter((n) => canReceive(n, user, perms));
 }
+
+// What a platform admin can follow in a company without joining it (Settings → Company
+// Alerts, supabase/74). Company-wide events only: the rest are about one person (their
+// training, their chat mentions, their briefing) and mean nothing to an outsider. Each
+// key is also an Automations row, `<group>.<key>`, whose switches decide whether a
+// follower hears it and how. Sent by netlify/functions/notify-platform-followers.js.
+export const FOLLOWABLE = [
+  "jobs.approved",
+  "jobs.active",
+  "jobs.completed",
+  "jobs.closed",
+  "maintenance.filed",
+  "maintenance.urgent",
+  "maintenance.scheduled",
+  "maintenance.completed",
+  "fleet.assigned",
+  "inventory.low_stock_alert",
+];

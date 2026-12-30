@@ -22,6 +22,7 @@
 // shares the switch rather than adding one.
 import { useState } from "react";
 import { Truck, Tractor } from "lucide-react";
+import { tellFollowers } from "@/shared/utils/platformFollowers";
 import { supabase } from "@/shared/utils/supabase";
 import {
   Btn,
@@ -113,6 +114,7 @@ export default function LendSpareModal({
       // walking to the yard — and completing the service pops their dashboard alert
       // (supabase/38), so they were told when they got their own truck back and never
       // told they had been lent one.
+      if (driverId) tellFollowers("fleet.assigned", replacementId);
       notifySpareLent({
         spare: vehs.find((x) => x.id === replacementId),
         servicedVehicle: vehs.find((x) => x.id === req.vid) || { name: req.vname },

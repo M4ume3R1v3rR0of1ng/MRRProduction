@@ -1,6 +1,7 @@
 // src/features/inventory/lowStockAlerts.js
 import { getAccessToken } from "@/shared/utils/supabase";
 import { LOW_STOCK_ROLES } from "@/shared/utils/notificationCatalog";
+import { tellFollowers } from "@/shared/utils/platformFollowers";
 
 // Set per person (Profile, or an admin in Settings → Users → Notifications), stored in
 // notification_prefs (supabase/70). Before that, each person ticked a box on their own
@@ -26,6 +27,10 @@ export async function sendLowStockAlerts(changes, users, showToast) {
       return c.prevTotal > threshold && c.newTotal <= threshold;
     });
     if (crossed.length === 0) return;
+
+    // Platform admins following the company (Settings → Company Alerts). Before the
+    // recipient check: a company where no member wants this can still have followers.
+    for (const c of crossed) if (c.item.id) tellFollowers("inventory.low_stock_alert", c.item.id);
 
     // Only people an admin has switched this on for. See wantsLowStockAlert.
     const recipients = (users || []).filter(
