@@ -1,6 +1,6 @@
 // src/features/auth/ProfileView.jsx
 import { useState, useEffect } from "react";
-import { User, Shield, Bell, Mail, KeyRound } from "lucide-react";
+import { User, Shield, Bell, Mail, KeyRound, Lock } from "lucide-react";
 import { supabase } from "@/shared/utils/supabase";
 import { C } from "@/shared/utils/helpers";
 import {
@@ -14,13 +14,21 @@ import {
   Card,
   Callout,
   Divider,
+  Toggle,
 } from "@/shared/components/UIPrimitives";
-import { NOTIFICATIONS, wantsNotification } from "@/shared/utils/notificationCatalog";
+import {
+  DEFAULT_REQUIRED,
+  notificationsFor,
+  requiredKeys,
+  resolveNotificationPrefs,
+  serializeNotificationPrefs,
+  wantsNotification,
+} from "@/shared/utils/notificationCatalog";
 import { translations } from "@/shared/utils/translations";
 import MfaPanel from "./MfaPanel";
 import DeleteAccountPanel from "./DeleteAccountPanel";
 
-export default function ProfileView({ user, onUpdateUser, lang = "en" }) {
+export default function ProfileView({ user, perms, onUpdateUser, lang = "en" }) {
   const t = translations[lang] || translations.en;
   // Identity Info States
   const [name, setName] = useState(user.name || user.full_name || "");
@@ -29,8 +37,13 @@ export default function ProfileView({ user, onUpdateUser, lang = "en" }) {
 
   // Low Stock Routing Alert States
   const [alertPhone, setAlertPhone] = useState(user?.phone_number || "");
-  // Read-only here: an admin sets each person's notifications (Settings → Users).
+  // Each person switches their own (supabase/73), except the ones the company requires.
   const [myNotify, setMyNotify] = useState(null);
+  const [required, setRequired] = useState(DEFAULT_REQUIRED);
+  // The save function is missing until supabase/73 runs: show the switches, locked.
+  const [notifyLocked, setNotifyLocked] = useState(false);
+  const [savingKey, setSavingKey] = useState(null);
+  const [notifyErr, setNotifyErr] = useState("");
   const [savingAlerts, setSavingAlerts] = useState(false);
   const [alertMsg, setAlertMsg] = useState({ text: "", isError: false });
 
@@ -52,19 +65,36 @@ export default function ProfileView({ user, onUpdateUser, lang = "en" }) {
   useEffect(() => {
     if (!user?.id) return;
     let live = true;
-    supabase
-      .from("notification_prefs")
-      .select("prefs")
-      .eq("user_id", user.id)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        // A failed read shows the defaults, which is also what the senders fall back to.
-        if (live) setMyNotify(error ? {} : data?.prefs || {});
-      });
+    // Server-side so it reads the ACTIVE company's row and its required list.
+    supabase.rpc("my_notification_settings").then(({ data, error }) => {
+      if (!live) return;
+      // A failed read shows the defaults, which is also what the senders fall back to.
+      setMyNotify(error ? {} : data?.prefs || {});
+      setRequired(requiredKeys(error ? null : data?.required));
+      setNotifyLocked(!!error);
+    });
     return () => {
       live = false;
     };
   }, [user?.id]);
+
+  // Flip one of my own switches and save straight away. The server ignores any required
+  // key, so a stale required list here cannot unlock one.
+  const flipNotification = async (key) => {
+    const form = resolveNotificationPrefs(myNotify);
+    form[key] = !form[key];
+    setSavingKey(key);
+    setNotifyErr("");
+    const { data, error } = await supabase.rpc("set_my_notification_prefs", {
+      p_prefs: serializeNotificationPrefs(form),
+    });
+    setSavingKey(null);
+    if (error) {
+      setNotifyErr((lang === "es" ? "No se guardó: " : "Not saved: ") + error.message);
+      return;
+    }
+    setMyNotify(data || {});
+  };
 
   // Action 1: Handle Profile Name Updates
   const handleProfileUpdate = async (e) => {
@@ -250,7 +280,9 @@ export default function ProfileView({ user, onUpdateUser, lang = "en" }) {
           </Text>
         </Row>
         <Text as="p" size="base" color={C.sub} style={{ margin: "0 0 20px 0" }}>
-          Your admin decides which notifications you get. This is what is on for you now.
+          {lang === "es"
+            ? "Elija qué avisos recibe. Los marcados como obligatorios los decide su administrador."
+            : "Choose which notifications you get. Ones marked required are set by your admin."}
         </Text>
 
         {/* The number is kept even though nothing texts it: OmniSearch matches
@@ -299,18 +331,49 @@ export default function ProfileView({ user, onUpdateUser, lang = "en" }) {
             </Text>
           ) : (
             <Stack gap={1}>
-              {NOTIFICATIONS.map((n) => {
+              {notificationsFor(user, perms).map((n) => {
                 const on = wantsNotification(myNotify, n.key);
+                const isRequired = required.includes(n.key);
                 return (
-                  <Row key={n.key} gap={3} style={{ fontSize: "var(--text-base)" }}>
-                    <Text weight="semibold" color={on ? C.gr : C.sub} style={{ width: 28 }}>
-                      {on ? "On" : "Off"}
-                    </Text>
-                    <Text color={on ? C.navy : C.sub}>{n.label}</Text>
+                  <Row
+                    key={n.key}
+                    gap={3}
+                    align="flex-start"
+                    justify="space-between"
+                    style={{ padding: "6px 0" }}
+                  >
+                    <Stack gap={0}>
+                      <Text weight="semibold" color={C.navy}>
+                        {n.label}
+                      </Text>
+                      <Text size="sm" color={C.sub}>
+                        {n.desc}
+                      </Text>
+                    </Stack>
+                    {isRequired || notifyLocked ? (
+                      <Row gap={1} style={{ flexShrink: 0 }} title={isRequired ? "Required" : ""}>
+                        <Lock size={12} color={C.sub} aria-hidden="true" />
+                        <Text size="sm" weight="semibold" color={on ? C.gr : C.sub}>
+                          {on ? "On" : "Off"}
+                          {isRequired ? (lang === "es" ? " · Obligatorio" : " · Required") : ""}
+                        </Text>
+                      </Row>
+                    ) : (
+                      <Toggle
+                        on={on}
+                        disabled={savingKey !== null}
+                        onChange={() => flipNotification(n.key)}
+                      />
+                    )}
                   </Row>
                 );
               })}
             </Stack>
+          )}
+          {notifyErr && (
+            <Callout tone="danger" size="sm" style={{ marginTop: 8 }}>
+              {notifyErr}
+            </Callout>
           )}
         </Stack>
 

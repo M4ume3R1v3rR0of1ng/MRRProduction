@@ -6,9 +6,14 @@
 //
 //   1. The company switch (Settings → Automations), where one exists. Off there means
 //      nobody gets it. That layer is unchanged by this file.
-//   2. The PERSON switch, stored in notification_prefs (supabase/70) and set only by an
-//      admin from Settings → Users → Notifications. Off there means this one person is
-//      skipped, on every channel the notification uses (email, push, chat message).
+//   2. The PERSON switch, stored in notification_prefs (supabase/70). Each person sets
+//      their own on the Profile page (supabase/73), and an admin can set anyone's from
+//      Settings → Users → Notifications. Off there means this one person is skipped, on
+//      every channel the notification uses (email, push, chat message).
+//
+// A REQUIRED notification (notification_rules, chosen by an admin in Settings →
+// Automations) cannot be changed by the person themselves: set_my_notification_prefs
+// keeps whatever is stored for it. An admin can still switch it for one person.
 //
 // A person with no saved row gets each entry's `default`. Everything defaults ON except
 // the instant low-stock email, which was opt-in from the Profile page before this
@@ -27,7 +32,22 @@
  *                              for it in Settings → Automations, "Email" when email is
  *                              the only channel it has.
  * @property {boolean} default
+ * @property {Who} [who]        Who can ever receive it, mirroring the sender. Left out
+ *                              means anyone in the company can.
  */
+
+/**
+ * @typedef {Object} Who
+ * @property {string[]} [roles]  Membership roles that can receive it.
+ * @property {string} [perm]     A permission (from getEffectivePerms) that receives it.
+ */
+
+// The people a job can be assigned to (BuildJobsView fieldUsers). Job status notices go
+// to the job's assigned supervisor and nobody else.
+const SUPERVISOR = { roles: ["field", "Site Supervisor"] };
+
+// Who the instant low-stock email goes to (features/inventory/lowStockAlerts.js).
+export const LOW_STOCK_ROLES = ["admin", "manager", "coordinator", "warehouse"];
 
 /** @type {NotificationDef[]} */
 export const NOTIFICATIONS = [
@@ -38,6 +58,7 @@ export const NOTIFICATIONS = [
     label: "Job approved",
     desc: "Notify when one of their jobs is approved.",
     default: true,
+    who: SUPERVISOR,
   },
   {
     key: "jobs.active",
@@ -45,6 +66,7 @@ export const NOTIFICATIONS = [
     label: "Materials pulled",
     desc: "Notify when materials are pulled for one of their jobs.",
     default: true,
+    who: SUPERVISOR,
   },
   {
     key: "jobs.completed",
@@ -52,6 +74,7 @@ export const NOTIFICATIONS = [
     label: "Job completed",
     desc: "Notify when one of their jobs is completed.",
     default: true,
+    who: SUPERVISOR,
   },
   {
     key: "jobs.closed",
@@ -59,6 +82,7 @@ export const NOTIFICATIONS = [
     label: "Job closed",
     desc: "Notify when one of their jobs is closed.",
     default: true,
+    who: SUPERVISOR,
   },
   {
     key: "jobs.acculynx_correction",
@@ -66,6 +90,7 @@ export const NOTIFICATIONS = [
     label: "AccuLynx out of date",
     desc: "Email when a material correction leaves a job's AccuLynx cost out of date.",
     default: true,
+    who: { perm: "jobs_close" },
   },
 
   // Maintenance (company switch: Automations → Maintenance)
@@ -75,6 +100,7 @@ export const NOTIFICATIONS = [
     label: "Request filed",
     desc: "Notify when a new maintenance request comes in.",
     default: true,
+    who: { perm: "maint_manage" },
   },
   {
     key: "maintenance.urgent",
@@ -82,6 +108,7 @@ export const NOTIFICATIONS = [
     label: "Urgent request filed",
     desc: "Notify when an urgent maintenance request comes in.",
     default: true,
+    who: { perm: "maint_manage" },
   },
   {
     key: "maintenance.scheduled",
@@ -121,6 +148,7 @@ export const NOTIFICATIONS = [
     label: "Low stock, right away",
     desc: "Email the moment an item drops below its alert line. Managers, coordinators and warehouse only.",
     default: false,
+    who: { roles: LOW_STOCK_ROLES },
   },
   {
     key: "inventory.low_stock_digest",
@@ -128,6 +156,7 @@ export const NOTIFICATIONS = [
     label: "Monday low-stock email",
     desc: "Weekly list of items at or below their line, for people who edit inventory.",
     default: true,
+    who: { perm: "inv_edit" },
   },
   {
     key: "inventory.reorder_waiting",
@@ -135,6 +164,7 @@ export const NOTIFICATIONS = [
     label: "Reorder waiting",
     desc: "Email when A.N.V.I.L. has drafted reorders waiting for approval (Anvil Pro).",
     default: true,
+    who: { perm: "inv_edit" },
   },
 
   // Everyone
@@ -217,4 +247,34 @@ export function serializeNotificationPrefs(form) {
 /** Every switch resolved to true/false, for the editing screen. */
 export function resolveNotificationPrefs(prefs) {
   return Object.fromEntries(NOTIFICATIONS.map((n) => [n.key, wantsNotification(prefs, n.key)]));
+}
+
+// The required list a company starts with, until an admin saves its own. Also written
+// out in supabase/73 (notification_rules default and _notification_required); a test
+// fails if the two differ.
+export const DEFAULT_REQUIRED = ["jobs.approved", "fleet.oil_due", "maintenance.urgent"];
+
+/** The company's stored required list (notification_rules.required), or the default. */
+export function requiredKeys(stored) {
+  return Array.isArray(stored) ? stored.filter((k) => BY_KEY.has(k)) : [...DEFAULT_REQUIRED];
+}
+
+/**
+ * Can this person ever receive this notification? `user.role` is their membership role;
+ * `perms` their effective permissions. An admin holds every permission.
+ * @param {NotificationDef} n
+ * @param {{ role?: string } | null | undefined} user
+ * @param {Record<string, boolean> | null | undefined} perms
+ */
+export function canReceive(n, user, perms) {
+  const who = n?.who;
+  if (!who) return true;
+  if (who.roles && who.roles.includes(user?.role)) return true;
+  if (who.perm && (user?.role === "admin" || perms?.[who.perm] === true)) return true;
+  return false;
+}
+
+/** The notifications this person can receive, in catalog order. */
+export function notificationsFor(user, perms) {
+  return NOTIFICATIONS.filter((n) => canReceive(n, user, perms));
 }

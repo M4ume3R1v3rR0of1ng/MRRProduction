@@ -566,6 +566,12 @@ begin
   perform public._mig_record('72_platform_company_alerts.sql',
     public._mig_has_table('platform_company_alerts'),
     'table platform_company_alerts');
+
+  -- 73 adds one table and the two functions people call from their Profile.
+  perform public._mig_record('73_self_service_notifications.sql',
+    public._mig_has_table('notification_rules')
+      and public._mig_has_function('set_my_notification_prefs'),
+    'table notification_rules + function set_my_notification_prefs');
 end $;
 
 -- The five that leave no distinguishable trace. Recorded so the ledger lists

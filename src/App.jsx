@@ -1410,6 +1410,7 @@ export default function App() {
                   element={
                     <ProfileView
                       user={app.curUser}
+                      perms={app.userPerms}
                       lang={lang}
                       onUpdateUser={(updated) => {
                         app.setCurUser(updated);

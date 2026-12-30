@@ -58,6 +58,7 @@ import { useNotify } from "@/shared/context/NotificationContext";
 // reads its config/test-connection helpers, so this stays a cross-feature @/ import.
 import { fetchAccuLynxJob, fetchAccuLynxDocumentFolders } from "@/features/jobs/accuLynxSync";
 import { US_STATES, stateByCode } from "./salesTax";
+import RequiredNotificationsCard from "./RequiredNotificationsCard";
 import AnvilProSettings from "./AnvilProSettings";
 import WeatherLocationSettings from "./WeatherLocationSettings";
 import PushStatusCard from "./PushStatusCard";
@@ -841,6 +842,13 @@ export default function SettingsView({
           <Text size="xs" color={T.slateL} style={{ marginTop: 4 }}>
             {t.stAutomationsFootnote}
           </Text>
+          {/* Admins only: supabase/73 lets only memberships.role = admin write it. */}
+          {currentUser?.role === "admin" && (
+            <RequiredNotificationsCard
+              companyId={currentUser?.companyId}
+              userId={currentUser?.id}
+            />
+          )}
         </>
       )}
 

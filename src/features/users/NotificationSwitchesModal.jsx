@@ -1,8 +1,9 @@
 // src/features/users/NotificationSwitchesModal.jsx
 //
 // Settings → Users → Notifications: an admin turns each notification on or off for one
-// person. Stored in notification_prefs (supabase/70), whose RLS lets only an admin write,
-// so this is opened from an admin-only button and the database refuses anyone else.
+// person, required ones included. Stored in notification_prefs (supabase/70), whose RLS
+// lets only an admin write another person's row; people change their own through
+// set_my_notification_prefs (supabase/73) on the Profile page.
 //
 // Only the switches that differ from the default are saved (serializeNotificationPrefs),
 // so a notification added later reaches this person at its default instead of being
@@ -55,8 +56,9 @@ export default function NotificationSwitchesModal({ person, savedBy, onClose, on
     <Modal title={`Notifications — ${name}`} onClose={onClose}>
       <Callout tone="info" bordered icon={Bell} size="sm" style={{ marginBottom: 14 }}>
         Turning one off here stops it for <strong>{name}</strong> only, on email, phone and
-        A.N.V.I.L. alike. A notification switched off for the whole company in Settings →
-        Automations reaches nobody, whatever is set here.
+        A.N.V.I.L. alike. {name} can also change their own on their Profile page, except the ones
+        required in Settings → Automations. A notification switched off for the whole company there
+        reaches nobody, whatever is set here.
       </Callout>
 
       <Row gap={2} justify="flex-end" style={{ marginBottom: 10 }}>
